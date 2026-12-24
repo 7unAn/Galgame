@@ -26,14 +26,14 @@
     vec2 q = local(r, a); float soft = max(1.5, r.w * 0.11), up = upper(r, q, l), lo = mix(r.w * 1.3, r.w * 0.35, smoothstep(0.5, 1.0, l));
     return area(r, a, 0.8) * (1.0 - smoothstep(up - soft, up + soft, q.y) * (1.0 - smoothstep(lo - soft, lo + soft, q.y)) * (1.0 - smoothstep(0.82, 0.96, l)));
   }
-  float lash(vec4 r, float a, float l) { vec2 q = local(r, a); float x = q.x / max(r.z, 1.0); return area(r, a, 0.8) * (1.0 - smoothstep(0.0, max(2.2, r.w * 0.17), abs(q.y - upper(r, q, l)))) * smoothstep(0.03, 0.2, l) * (1.0 - smoothstep(0.7, 0.9, l)) * (1.0 - x * x * x * x); }
+  float lash(vec4 r, float a, float l) { vec2 q = local(r, a); float x = q.x / max(r.z, 1.0); return area(r, a, 0.8) * (1.0 - smoothstep(0.0, max(2.2, r.w * 0.17), abs(q.y - upper(r, q, l)))) * smoothstep(0.3, 0.45, l) * (1.0 - smoothstep(0.7, 0.9, l)) * max(0.0, 1.0 - x * x * 1.3); }
   // 口型在合拢、半开、张开之间快速过渡，不停留在两张图重叠的状态
   void main() {
     vec4 c = tex(face); // 换表情：眼睛趁眼皮合着的时候先换好，嘴换得干脆，其余部分慢慢过渡
     if (k < 1.0) c = mix(tex(from), c, mix(mix(k, min(k * 2.4, 1.0), max(area(eyes[0], eyeTurn[0], 0.8), area(eyes[1], eyeTurn[1], 0.8))), smoothstep(0.35, 0.6, k), area(mouths[0], mouthTurn[0], 0.8)));
     if (lids > 0.01) {
       float m = 0.0, e = 0.0; for (int i = 0; i < ${CAST * 2}; i++) { float l = lid[i / 2]; if (l > 0.01) { m = max(m, closing(eyes[i], eyeTurn[i], l)); e = max(e, lash(eyes[i], eyeTurn[i], l)); } }
-      c = mix(c, tex(shut), m); c.rgb = mix(c.rgb, vec3(0.17, 0.11, 0.11) * c.a, e * 0.8);
+      c = mix(c, tex(shut), m); c.rgb = mix(c.rgb, vec3(0.17, 0.11, 0.11) * c.a, e * 0.7);
     }
     if (talks > 0.0) { vec4 a = tex(half_), b = tex(open_); for (int i = 0; i < ${CAST}; i++) c = mix(c, mix(a, b, smoothstep(0.5, 0.7, talk[i])), area(mouths[i], mouthTurn[i], 0.8) * smoothstep(0.1, 0.3, talk[i])); }
     o = vec4(c.rgb * tone, c.a);
@@ -72,15 +72,15 @@
     textures.set(im, x); return x;
   }
 
-  // 每个顶点受哪些部件影响，只在载入时算一次。CG（R.scene）里人物和背景在同一张画上，影响范围收在人物附近
+  // 每个顶点受哪些部件影响，只在载入时算一次。CG（R.scene）里人物和背景在同一张画上，影响范围收在人物附近，画面四边固定不动
   function weights(R, w, h) {
     const V = [], F = R.face, tall = R.waist - R.neck[1], B = R.body || [R.neck[0], R.neck[1] + tall * 0.45, F.rx * 1.7, tall * 0.8];
     for (let j = 0; j <= NY; j++) for (let i = 0; i <= NX; i++) {
       const x = i / NX * w, y = j / NY * h, ex = (x - F.cx) / F.rx, ey = (y - F.cy) / F.ry, r = Math.hypot(ex, ey);
-      const nearHead = R.scene ? 1 - smooth(1.05, 1.9, r) : 1, nearBody = R.scene ? 1 - smooth(0.75, 1.3, Math.hypot((x - B[0]) / B[2], (y - B[1]) / B[3])) : 1, reach = F.ry * 0.3;
+      const pin = R.scene ? smooth(0, 60, Math.min(x, w - x, y, h - y)) : 1, nearHead = R.scene ? (1 - smooth(1.05, 1.9, r)) * pin : 1, nearBody = R.scene ? (1 - smooth(0.75, 1.3, Math.hypot((x - B[0]) / B[2], (y - B[1]) / B[3]))) * pin : 1, reach = F.ry * 0.3;
       const swing = R.swing.map(s => { // 沿根部到末端逐渐变软
         const dx = s.tip[0] - s.root[0], dy = s.tip[1] - s.root[1], L2 = dx * dx + dy * dy, u = ((x - s.root[0]) * dx + (y - s.root[1]) * dy) / L2, cu = clamp(u, 0, 1);
-        const d = Math.hypot(x - s.root[0] - dx * cu, y - s.root[1] - dy * cu) / s.width; return u <= 0 ? 0 : Math.pow(cu, 1.6) * Math.exp(-d * d);
+        const d = Math.hypot(x - s.root[0] - dx * cu, y - s.root[1] - dy * cu) / s.width; return u <= 0 ? 0 : Math.pow(cu, 1.6) * Math.exp(-d * d) * pin;
       });
       V.push({ head: (1 - smooth(R.neck[1] - reach, R.neck[1] + reach, y)) * nearHead, depth: Math.sqrt(Math.max(0, 1 - r * r)), chest: smooth(R.neck[1] - 10, R.neck[1] + tall * 0.29, y) * (1 - smooth(R.neck[1] + tall * 0.58, R.waist, y)) * nearBody, swing });
     }
