@@ -96,7 +96,7 @@
     const v = voiceOf(o.who, o.text); if (v && !skipping()) Sound.Voice.play(v); else Sound.Voice.stop();
     const id = byName[o.who], ch = S.chars.find(c => c.id === id); if (ch && o.expr) { react(ch.expr, o.expr); ch.expr = o.expr; }
     const h = hash(o.who + o.text); line = { who: o.who, full: o.text, shown: 0, acc: 0, wasRead: !!prog.read[h], h };
-    $('#name').textContent = o.who; $('#text').textContent = ''; log.push([o.who, o.text]); if (log.length > 300) log.shift(); store.set('auto', snapshot());
+    $('#name').textContent = o.who; $('#name').style.color = (GAME.colors || {})[id] || ''; $('#text').textContent = ''; log.push([o.who, o.text]); if (log.length > 300) log.shift(); store.set('auto', snapshot());
   }
   function finish() { line.shown = line.full.length; $('#text').textContent = line.full; $('#mark').className = 'on'; if (!prog.read[line.h]) { prog.read[line.h] = 1; saveProg(); } autoAt = conf.auto + line.full.length * 55; }
   function choose(o) {

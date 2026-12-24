@@ -8,7 +8,7 @@
 # start
 @bgm snow
 @bg street
-@title 十二月二十二日|初雪，搬家
+@title 十二月二十二日|雪夜，搬家
 十二月的冬灯市，电车都从雪里开出来。宿舍寒假封楼，我二十二岁，大四，拖着两箱书和一床被子，站在夜航书店门口。
 晚上九点开门、凌晨两点打烊的旧书店。秦老板掀开暖帘，正往玻璃拉门上贴「楼上有房」。
 秦老板：楼上四间，空一间。另外三间各住着一位姑娘，全是成年人，脾气也全都成年了。你自己保重。
@@ -365,10 +365,10 @@
 
   window.GAME = {
     key: 'night-bookstore:', story, titleBgm: 'snow',
-    chars: ['xu', 'xinghe', 'sumian'], voices: ['秦老板'], voiceBase: 'assets/voice/',
+    chars: ['xu', 'xinghe', 'sumian'], voices: ['秦老板'], voiceBase: 'assets/voice/', colors: { xu: '#dcbfe6', xinghe: '#ffd07a', sumian: '#a9cdea' },
     cgs: ['hotpot', 'page', 'snow', 'morning', 'tram', 'press', 'fitting', 'stage', 'latte', 'shrine'],
     poses: { xu: { shy: 'chest', surprise: 'chest', serious: 'cross' }, xinghe: { shy: 'chest', tease: 'cross' }, sumian: { shy: 'chest', sad: 'chest', surprise: 'chest' } },
-    chapters: [['start', '初雪，搬家'], ['xu_1', '久世知遥 · 第四十七页'], ['xu_end', '久世知遥 · 平安夜'], ['xinghe_1', '鸣海星禾 · 占星骑士'], ['xinghe_end', '鸣海星禾 · 雪灯祭'], ['sumian_1', '黑濑木绵 · 白昼打烊之后'], ['sumian_end', '黑濑木绵 · 第零条'], ['end_friend', '四个人的平安夜']],
+    chapters: [['start', '雪夜，搬家'], ['xu_1', '久世知遥 · 第四十七页'], ['xu_end', '久世知遥 · 平安夜'], ['xinghe_1', '鸣海星禾 · 占星骑士'], ['xinghe_end', '鸣海星禾 · 雪灯祭'], ['sumian_1', '黑濑木绵 · 白昼打烊之后'], ['sumian_end', '黑濑木绵 · 第零条'], ['end_friend', '四个人的平安夜']],
     primes: { xu_end: ['workshop', 'press'], xinghe_end: ['atelier', 'dawn'], sumian_end: ['cafe_day', 'dawn'] },
     endings: {
       xu: { name: '落款', who: '久世知遥', hint: '第一夜去书店，第二天别把答案推给以后。' },
