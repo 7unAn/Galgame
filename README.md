@@ -1,0 +1,52 @@
+# 雨停之前
+
+原创简体中文视觉小说短篇，带实时动态 CG。台风让末班船停航，声音修复师沈砚被困在临汐岛三夜，遇见深夜电台主播林栀夏和渡轮船长顾澜。
+
+所有登场角色均为成年人（27、29、31 岁）。亲密情节以淡出和留白处理，不含色情图像。
+
+## 开始玩
+
+下载仓库后双击 `index.html`，用 Chrome、Edge、Firefox 或 Safari 打开即可，不需要安装，也不需要联网。手机请横屏。
+
+- 双女主，7 处选项，3 个结局
+- 5 组动态 CG，共 13 个差分：眨眼、呼吸、发丝、视线、口型、天气、光影和运镜都是实时绘制
+- 存读档、快速存档、自动、快进已读、回顾、章节选择、CG 鉴赏（调速、缩放、拖动、切换差分）
+- 音乐和音效由浏览器实时合成
+
+## 修改剧本
+
+剧情都在 `js/story.js`，一行一句：
+
+| 写法 | 作用 |
+| --- | --- |
+| `普通文字` | 旁白 |
+| `林栀夏(smile)：台词` | 台词，括号里是表情，可省略 |
+| `# 标签` | 段落名，供跳转使用 |
+| `* 选项文字 -> 标签 \| lin+1` | 选项；竖线后是好感变化，可省略 |
+| `@bg harbor` | 换背景：harbor studio lounge bridge deck pier black |
+| `@cg radio 1` / `@cg off` | 显示 CG 的某个差分（从 0 开始）/ 关闭 |
+| `@show gu smile 390` / `@hide all` | 显示立绘（表情、横坐标）/ 隐藏 |
+| `@bgm rain` / `@se door` | 音乐 / 音效 |
+| `@if lin>=4 标签` / `@jump 标签` | 条件跳转 / 跳转 |
+| `@title 主标题\|副标题` / `@fade` / `@ending lin` | 章节卡 / 淡出 / 结局 |
+
+表情：normal smile laugh serious shy sad surprise tease tender closed。
+
+改完后可运行 `node tests/check-story.js`，它会检查标签、素材名、走不到的段落和无法达成的结局。
+
+## 加入自己的动态 CG
+
+把文件放进 `assets/custom/`，在 `assets/custom/manifest.js` 里登记，文件里有现成的示例。支持四种类型：
+
+| type | 素材 |
+| --- | --- |
+| `video` | webm 或 mp4，每个差分一段，默认循环静音，`sound: true` 开启声音 |
+| `frames` | PNG 或 WebP 序列帧，可设帧率 |
+| `layers` | 分层图片，每层可设 `breathe`、`sway`、`float`、`drift`、`blink` 动作 |
+| `image` | 单张图片 |
+
+画布为 1280×720，其他比例会居中裁切；`layers` 按画布坐标摆放。登记后可在剧本里写 `@cg 你的id 0`，`unlocked: true` 表示不通关也能在鉴赏里看到。
+
+## 文件
+
+`js/art.js` 人物绘制，`js/scenes.js` 背景与 CG，`js/custom-cg.js` 自定义素材，`js/audio.js` 声音，`js/engine.js` 主程序。

@@ -1,0 +1,190 @@
+/* 游戏主程序：剧情推进、存读档、鉴赏和界面。 */
+(function () {
+  'use strict';
+  const $ = s => document.querySelector(s), { W, H, CG } = Scenes, KEY = 'before-the-rain-stops:';
+  const { ops, labels, errors } = Script.parse(STORY); if (errors.length) console.error(errors.join('\n'));
+  const store = {
+    get(k, d) { try { const v = JSON.parse(localStorage.getItem(KEY + k)); return v === null ? d : v; } catch (e) { return d; } },
+    set(k, v) { try { localStorage.setItem(KEY + k, JSON.stringify(v)); return true; } catch (e) { return false; } },
+    del(k) { try { localStorage.removeItem(KEY + k); } catch (e) { /* 浏览器禁用了本地存储 */ } },
+  };
+  const CHAPTERS = [['start', '第一夜 · 停航'], ['day2', '第二天 · 鱼汤'], ['night2', '第二夜 · 分岔'], ['route_lin', '林栀夏线 · 雨停之前'], ['route_gu', '顾澜线 · 归汐号'], ['end_lin', '林栀夏线 · 终章'], ['end_gu', '顾澜线 · 终章'], ['end_solo', '独行 · 首班船']];
+  const byName = {}; for (const id in Art.CHARS) byName[Art.CHARS[id].name] = id;
+  const conf = Object.assign({ text: 40, auto: 1800, bgm: 0.6, se: 0.7, skipAll: false }, store.get('conf', {}));
+  const prog = Object.assign({ cg: {}, end: {}, ch: {}, read: {} }, store.get('prog', {}));
+  const saveProg = () => store.set('prog', prog);
+  const hash = s => { let h = 5381; for (let i = 0; i < s.length; i++) h = (h * 33 ^ s.charCodeAt(i)) >>> 0; return h.toString(36); };
+
+  let mode = 'title', S = null, line = null, waiting = null, auto = false, skip = false, ctrl = false, busy = false, runId = 0, log = [], autoAt = 0;
+  const fresh = () => ({ pc: 0, bg: 'black', cg: null, chars: [], bgm: null, vars: { lin: 0, gu: 0 }, title: '' });
+
+  // ---------- 画面 ----------
+  const ctx = $('#view').getContext('2d'), prev = document.createElement('canvas'); prev.width = W; prev.height = H;
+  let now = 0, last = 0, bgT = 0, cgT = 0, fadeT = 1, viewer = null;
+  function transition() { if (skipping()) { fadeT = 1; return; } prev.getContext('2d').drawImage($('#view'), 0, 0); fadeT = 0; }
+  function paint(ts) {
+    requestAnimationFrame(paint);
+    const dt = Math.min(0.1, (ts - last) / 1000 || 0); last = ts; now += dt; fadeT += dt / 0.7;
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.fillStyle = '#05070c'; ctx.fillRect(0, 0, W, H);
+    if (viewer) {
+      if (viewer.playing) { viewer.t += dt * viewer.speed; viewer.cam += dt * viewer.speed; }
+      const z = viewer.zoom, mx = W / 2 * (1 - 1 / z), my = H / 2 * (1 - 1 / z); viewer.x = Math.max(-mx, Math.min(mx, viewer.x)); viewer.y = Math.max(-my, Math.min(my, viewer.y));
+      ctx.save(); ctx.translate(W / 2, H / 2); ctx.scale(z, z); ctx.translate(-W / 2 + viewer.x, -H / 2 + viewer.y); Scenes.drawCG(ctx, viewer.id, viewer.v, viewer.t, viewer.cam); ctx.restore();
+    } else if (mode === 'title') {
+      Scenes.drawBG(ctx, 'harbor', now); Scenes.drawSprite(ctx, 'gu', { expr: 'normal', turn: -0.3 }, now, 1080, 'harbor', 1); Scenes.drawSprite(ctx, 'lin', { expr: 'smile', turn: 0.25 }, now, 800, 'harbor', 1);
+    } else if (S) {
+      const speaking = line && line.shown < line.full.length ? byName[line.who] : null; bgT += dt; cgT += dt;
+      if (S.cg) Scenes.drawCG(ctx, S.cg[0], S.cg[1], now, cgT, speaking && speaking === CG[S.cg[0]].char ? 1 : 0);
+      else {
+        Scenes.drawBG(ctx, S.bg, now);
+        for (const ch of S.chars) { ch.a = Math.min(1, (ch.a || 0) + dt * 3.5); Scenes.drawSprite(ctx, ch.id, { expr: ch.expr, talk: speaking === ch.id ? 1 : 0, turn: (W / 2 - ch.x) / 1100 }, now, ch.x, S.bg, ch.a); }
+      }
+    }
+    if (fadeT < 1) { ctx.globalAlpha = 1 - Scenes.ease(fadeT); ctx.drawImage(prev, 0, 0); ctx.globalAlpha = 1; }
+    if (mode === 'play') tick(dt, ts);
+  }
+
+  // ---------- 剧情 ----------
+  const skipping = () => (skip || ctrl) && mode === 'play' && $('#panel').hidden && (conf.skipAll || !line || line.wasRead);
+  const sleep = ms => new Promise(r => setTimeout(r, skipping() ? 30 : ms));
+  function setCG(id, v) { transition(); if (!S.cg || S.cg[0] !== id) cgT = 0; S.cg = [id, v]; (prog.cg[id] = prog.cg[id] || {})[v] = 1; saveProg(); }
+  const COMMANDS = {
+    bg(a) { if (S.bg !== a[0] || S.cg) transition(); S.bg = a[0]; S.cg = null; },
+    cg(a) { if (a[0] === 'off') { transition(); S.cg = null; } else setCG(a[0], Number(a[1] || 0)); },
+    show(a) { const old = S.chars.find(c => c.id === a[0]); if (old) { old.expr = a[1]; if (a[2]) old.x = Number(a[2]); } else S.chars.push({ id: a[0], expr: a[1] || 'normal', x: Number(a[2] || 640) }); },
+    hide(a) { if (S.chars.length) transition(); S.chars = a[0] === 'all' ? [] : S.chars.filter(c => c.id !== a[0]); },
+    bgm(a) { S.bgm = a[0]; Sound.play(a[0]); }, se(a) { if (!skipping()) Sound.se(a[0]); },
+    jump(a) { go(a[0]); },
+    if(a) { const m = a[0].match(Script.COND); if ((S.vars[m[1]] || 0) >= Number(m[2])) go(a[1]); },
+    async fade() { const b = $('#black'); b.style.transition = 'opacity .8s'; b.style.opacity = 1; await sleep(1300); b.style.opacity = 0; },
+    async title(a, rest) { const [x, y] = rest.split('|'); S.title = x; $('#card b').textContent = x; $('#card span').textContent = y || ''; $('#card').classList.add('on'); await sleep(2300); $('#card').classList.remove('on'); await sleep(400); },
+    async ending(a) {
+      const e = ENDINGS[a[0]]; prog.end[a[0]] = 1; saveProg(); store.del('auto'); skip = auto = false; bar();
+      $('#card b').textContent = `「${e.name}」`; $('#card span').textContent = `${e.who} · 结局 ${Object.keys(prog.end).length} / ${Object.keys(ENDINGS).length}`; $('#card').classList.add('on');
+      await new Promise(r => setTimeout(r, 4200)); $('#card').classList.remove('on'); return 'stop';
+    },
+  };
+  function go(label) { S.pc = labels[label]; if (CHAPTERS.some(c => c[0] === label)) { prog.ch[label] = 1; saveProg(); } }
+  async function run() {
+    const token = ++runId; busy = true; line = null; waiting = null; $('#choices').replaceChildren(); $('#mark').className = '';
+    while (token === runId) {
+      const o = ops[S.pc]; if (!o) return toTitle();
+      if (o.op === 'say') { say(o); busy = false; return; }
+      if (o.op === 'choice') { choose(o); busy = false; return; }
+      const label = CHAPTERS.find(c => labels[c[0]] === S.pc); if (label && !prog.ch[label[0]]) { prog.ch[label[0]] = 1; saveProg(); }
+      S.pc++; const r = COMMANDS[o.op](o.args, o.rest); if (r && r.then && (await r) === 'stop') { if (token === runId) toTitle(); return; }
+    }
+  }
+  const snapshot = () => JSON.parse(JSON.stringify({ S, log: log.slice(-80), text: line ? line.full : '', time: Date.now() }));
+  function say(o) {
+    const id = byName[o.who], ch = S.chars.find(c => c.id === id); if (ch && o.expr) ch.expr = o.expr;
+    const h = hash(o.who + o.text); line = { who: o.who, full: o.text, shown: 0, acc: 0, wasRead: !!prog.read[h], h };
+    $('#name').textContent = o.who; $('#text').textContent = ''; log.push([o.who, o.text]); if (log.length > 300) log.shift(); store.set('auto', snapshot());
+  }
+  function finish() { line.shown = line.full.length; $('#text').textContent = line.full; $('#mark').className = 'on'; if (!prog.read[line.h]) { prog.read[line.h] = 1; saveProg(); } autoAt = conf.auto + line.full.length * 55; }
+  function choose(o) {
+    const lastLog = log[log.length - 1]; if (lastLog) { $('#name').textContent = lastLog[2] ? '' : lastLog[0]; $('#text').textContent = lastLog[1]; }
+    waiting = o; skip = false; bar(); store.set('auto', snapshot());
+    $('#choices').replaceChildren(...o.list.map(c => { const b = document.createElement('button'); b.textContent = c.text; b.onclick = e => { e.stopPropagation(); if (waiting !== o) return; Sound.se('click'); if (c.key) S.vars[c.key] = (S.vars[c.key] || 0) + c.add; log.push(['', c.text, 1]); go(c.to); run(); }; return b; }));
+  }
+  function advance() {
+    if (busy || waiting || !line || mode !== 'play') return;
+    if ($('#play').classList.contains('clean')) return $('#play').classList.remove('clean');
+    if (line.shown < line.full.length) finish(); else { S.pc++; run(); }
+  }
+  let skipAcc = 0;
+  function tick(dt) {
+    if (busy || waiting || !line || !$('#panel').hidden) return;
+    if (skipping()) { skipAcc += dt; if (skipAcc > 0.05) { skipAcc = 0; if (line.shown < line.full.length) finish(); S.pc++; run(); } return; }
+    if (skip && !line.wasRead) { skip = false; bar(); toast('已到未读内容，停止快进'); }
+    if (line.shown < line.full.length) { line.acc += dt * conf.text; const n = Math.min(line.full.length, Math.floor(line.acc)); if (n > line.shown) { line.shown = n; $('#text').textContent = line.full.slice(0, n); if (n === line.full.length) finish(); } }
+    else if (auto && !$('#play').classList.contains('clean')) { autoAt -= dt * 1000; if (autoAt <= 0) advance(); }
+  }
+
+  // ---------- 流程 ----------
+  function enter() { mode = 'play'; viewer = null; $('#title').hidden = true; $('#viewer').hidden = true; $('#play').hidden = false; $('#play').classList.remove('clean'); closePanel(); $('#card').classList.remove('on'); $('#black').style.opacity = 0; }
+  function start(label) { S = fresh(); log = []; auto = skip = false; bar(); enter(); if (label === 'start') Sound.play(null); else prime(label); go(label); run(); }
+  // 从章节开始时，补上该章节默认沿用的场景
+  function prime(label) { const p = { day2: ['studio', 'warm'], night2: ['studio', 'warm'], route_gu: ['studio', 'sea'], end_solo: ['pier', 'dawn'] }[label]; if (p) { S.bg = p[0]; S.bgm = p[1]; Sound.play(p[1]); } }
+  function restore(d) { if (!d) return; S = JSON.parse(JSON.stringify(d.S)); log = d.log.slice(); auto = skip = false; bar(); if (ops[S.pc] && ops[S.pc].op === 'say') log.pop(); enter(); fadeT = 1; cgT = 99; Sound.play(S.bgm); run(); }
+  function toTitle() { runId++; busy = false; line = null; waiting = null; S = null; auto = skip = false; bar(); mode = 'title'; $('#play').hidden = true; $('#title').hidden = false; closePanel(); Sound.play('rain'); refreshTitle(); }
+  function refreshTitle() { $('#title [data-act=continue]').disabled = !store.get('auto', null); }
+  function bar() { $('#bar [data-act=auto]').classList.toggle('on', auto); $('#bar [data-act=skip]').classList.toggle('on', skip); }
+  let toastTimer; function toast(s) { const t = $('#toast'); t.textContent = s; t.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('on'), 1700); }
+
+  // ---------- 面板 ----------
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+  function panel(title, ...nodes) { $('#panel h2').textContent = title; $('#body').replaceChildren(...nodes); $('#panel').hidden = false; $('#body').scrollTop = 0; }
+  function closePanel() { $('#panel').hidden = true; }
+  function tile(title, sub, onclick, disabled) { const b = el('button', 'tile'), d = el('div', '', title); if (sub) d.append(el('small', '', sub)); b.append(d); b.disabled = !!disabled; b.onclick = onclick; return b; }
+  let armed = null; // 覆盖与删除都需要再点一次确认
+  function confirmTwice(key, msg, fn) { if (armed === key) { armed = null; fn(); } else { armed = key; toast(msg); setTimeout(() => { if (armed === key) armed = null; }, 2500); } }
+  function slots(saving) {
+    const g = el('div', 'grid');
+    for (let i = 0; i < 13; i++) {
+      const key = i ? 'slot' + i : 'quick', d = store.get(key, null), box = el('div', 'slot'), name = i ? `存档 ${i}` : '快速存档';
+      const b = tile(d ? `${name} · ${d.S.title}` : `${name} · 空`, d ? `${new Date(d.time).toLocaleString('zh-CN')}\n${d.text.slice(0, 34)}` : '', () => {
+        if (!saving) return restore(d); const put = () => { toast(store.set(key, snapshot()) ? '已存档' : '存档失败：浏览器禁止了本地存储'); slots(true); };
+        d ? confirmTwice(key, '再点一次以覆盖', put) : put();
+      }, !saving && !d);
+      box.append(b); if (d) { const x = el('button', 'del', '删除'); x.onclick = () => confirmTwice('del' + key, '再点一次以删除', () => { store.del(key); slots(saving); }); box.append(x); } g.append(box);
+    }
+    panel(saving ? '存档' : '读档', g);
+  }
+  function gallery() {
+    const g = el('div', 'grid');
+    for (const id in CG) {
+      const o = CG[id], got = o.unlocked ? o.variants.map((_, i) => i) : Object.keys(prog.cg[id] || {}).map(Number).sort((a, b) => a - b), open = got.length > 0;
+      const b = tile(open ? o.title : '未解锁', open ? `差分 ${got.length} / ${o.variants.length}` : '在剧情中见过后解锁', () => view(id, got), !open), cv = el('canvas'); cv.width = 384; cv.height = 216; const c = cv.getContext('2d');
+      if (open && !o.custom) { c.scale(0.3, 0.3); Scenes.drawCG(c, id, got[0], 1); } else { c.fillStyle = '#1b2a47'; c.fillRect(0, 0, 384, 216); if (open) { c.fillStyle = '#ffc67d'; c.font = '20px sans-serif'; c.textAlign = 'center'; c.fillText('自定义素材', 192, 114); } }
+      b.prepend(cv); g.append(b);
+    }
+    const n = el('p', 'keys', '结局'), e = el('div', 'grid'); for (const id in ENDINGS) { const x = ENDINGS[id]; e.append(tile(prog.end[id] ? `「${x.name}」` : '尚未达成', prog.end[id] ? x.who : `提示：${x.hint}`, null, true)); }
+    panel('CG 鉴赏', g, n, e);
+  }
+  function view(id, got) {
+    viewer = { id, v: got[0], t: 0, cam: 0, playing: true, speed: 1, zoom: 1, x: 0, y: 0 }; Object.assign(CustomCG.ctl, { playing: true, speed: 1 });
+    $('#vtitle').textContent = CG[id].title; $('#vspeed').value = 1; $('#vspeedv').textContent = '1×'; $('#vzoom').value = 1; $('#viewer [data-act=vplay]').textContent = '暂停';
+    const draw = () => $('#vvars').replaceChildren(...got.map(i => { const b = el('button', i === viewer.v ? 'on' : '', CG[id].variants[i].name || `差分 ${i + 1}`); b.onclick = () => { transition(); viewer.v = i; draw(); }; return b; })); draw();
+    closePanel(); $('#title').hidden = true; $('#viewer').hidden = false; $('#viewer').classList.remove('clean');
+  }
+  function chapters() { const g = el('div', 'grid'); for (const [id, name] of CHAPTERS) { const ok = prog.ch[id]; g.append(tile(ok ? name : '未到达', '', () => start(id), !ok)); } panel('章节选择', g); }
+  function config() {
+    const range = (name, key, min, max, step, show) => { const r = el('label', 'row', ''), i = el('input'), v = el('span', '', show(conf[key])); Object.assign(i, { type: 'range', min, max, step }); i.value = conf[key]; i.oninput = () => { conf[key] = Number(i.value); v.textContent = show(conf[key]); store.set('conf', conf); Sound.setVol({ bgm: conf.bgm, se: conf.se }); }; r.append(el('span', '', name), i, v); return r; };
+    const pct = v => Math.round(v * 100) + '%', r = el('label', 'row'), i = el('input'); i.type = 'checkbox'; i.checked = conf.skipAll; i.onchange = () => { conf.skipAll = i.checked; store.set('conf', conf); }; r.append(el('span', '', '快进未读内容'), i);
+    const f = el('button', 'tile'); f.style.minHeight = 0; f.append(el('div', '', '切换全屏')); f.onclick = () => { if (document.fullscreenElement) document.exitFullscreen(); else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => toast('浏览器不允许全屏')); };
+    panel('设置', range('文字速度', 'text', 15, 120, 5, v => v + ' 字/秒'), range('自动播放间隔', 'auto', 500, 4000, 100, v => (v / 1000).toFixed(1) + ' 秒'), range('音乐音量', 'bgm', 0, 1, 0.05, pct), range('音效音量', 'se', 0, 1, 0.05, pct), r, f,
+      el('p', 'keys', '空格 / 回车 / 点击：继续　Ctrl：按住快进　A：自动　H / 右键：隐藏界面　L：回顾　Esc：返回'));
+  }
+  function showLog() { panel('回顾', ...log.map(([w, t, pick]) => { const r = el('div', 'log'); r.append(el('b', '', pick ? '选择' : w), el('span', pick ? 'pick' : '', t)); return r; })); $('#body').scrollTop = 1e6; }
+
+  const ACT = {
+    new: () => start('start'), continue: () => restore(store.get('auto', null)), load: () => slots(false), save: () => { if (busy) return toast('演出结束后再存档'); slots(true); }, chapters, gallery, config, close: closePanel, log: showLog,
+    qsave() { if (busy) return toast('演出结束后再存档'); toast(store.set('quick', snapshot()) ? '已快速存档' : '存档失败：浏览器禁止了本地存储'); },
+    qload() { const d = store.get('quick', null); d ? restore(d) : toast('还没有快速存档'); },
+    auto() { auto = !auto; skip = false; bar(); }, skip() { skip = !skip; auto = false; bar(); }, hide() { $('#play').classList.add('clean'); }, title() { confirmTwice('title', '再点一次返回标题（进度已自动保存）', toTitle); },
+    vplay() { viewer.playing = !viewer.playing; CustomCG.ctl.playing = viewer.playing; $('#viewer [data-act=vplay]').textContent = viewer.playing ? '暂停' : '播放'; }, vcam() { viewer.cam = 0; }, vhide() { $('#viewer').classList.add('clean'); },
+    vback() { viewer = null; Object.assign(CustomCG.ctl, { playing: true, speed: 1 }); $('#viewer').hidden = true; $('#title').hidden = false; gallery(); },
+  };
+  document.addEventListener('click', e => { Sound.init(); const b = e.target.closest('[data-act]'); if (b && !b.disabled) { Sound.se('click'); b.blur(); ACT[b.dataset.act](); } });
+  $('#play').addEventListener('click', e => { if (!e.target.closest('button')) advance(); });
+  $('#stage').addEventListener('contextmenu', e => { e.preventDefault(); if (viewer) $('#viewer').classList.toggle('clean'); else if (!$('#panel').hidden) closePanel(); else if (mode === 'play') $('#play').classList.toggle('clean'); });
+  $('#stage').addEventListener('wheel', e => { if (viewer) { viewer.zoom = Math.max(1, Math.min(2.5, viewer.zoom - e.deltaY * 0.001)); $('#vzoom').value = viewer.zoom; } else if (mode === 'play' && $('#panel').hidden && e.deltaY < 0) showLog(); }, { passive: true });
+  $('#vspeed').oninput = e => { viewer.speed = CustomCG.ctl.speed = Number(e.target.value); $('#vspeedv').textContent = viewer.speed + '×'; };
+  $('#vzoom').oninput = e => { viewer.zoom = Number(e.target.value); };
+  let scale = 1, drag = null;
+  $('#viewer').addEventListener('pointerdown', e => { if (!e.target.closest('.vbar')) drag = [e.clientX, e.clientY, 0]; });
+  window.addEventListener('pointermove', e => { if (!drag || !viewer) return; const dx = e.clientX - drag[0], dy = e.clientY - drag[1]; viewer.x += dx / scale / viewer.zoom; viewer.y += dy / scale / viewer.zoom; drag = [e.clientX, e.clientY, drag[2] + Math.abs(dx) + Math.abs(dy)]; });
+  window.addEventListener('pointerup', () => { if (drag && drag[2] < 6) $('#viewer').classList.remove('clean'); drag = null; });
+  window.addEventListener('keydown', e => {
+    if (e.key === 'Control') ctrl = true; if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+    if (e.key === 'Escape') { if (!$('#panel').hidden) closePanel(); else if (viewer) ACT.vback(); return; }
+    if (mode !== 'play' || !$('#panel').hidden || e.target.closest('button, input')) return;
+    if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); Sound.init(); advance(); } else if (e.key === 'a') ACT.auto(); else if (e.key === 'h') $('#play').classList.toggle('clean'); else if (e.key === 'l') showLog();
+  });
+  window.addEventListener('keyup', e => { if (e.key === 'Control') ctrl = false; }); window.addEventListener('blur', () => { ctrl = false; });
+  function fit() { scale = Math.min(innerWidth / W, innerHeight / H); $('#stage').style.transform = `scale(${scale}) translate(-50%, -50%)`; }
+  window.addEventListener('resize', fit); fit();
+  Sound.setVol({ bgm: conf.bgm, se: conf.se }); Sound.play('rain'); refreshTitle(); if (CustomCG.errors.length) toast(CustomCG.errors[0]);
+  requestAnimationFrame(paint);
+})();

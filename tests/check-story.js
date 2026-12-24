@@ -1,0 +1,30 @@
+/* 检查剧本：标签、场景、表情、音效是否存在，所有段落能否到达，每个结局能否达成。运行：node tests/check-story.js */
+'use strict';
+const fs = require('fs'), path = require('path'), vm = require('vm'), assert = require('assert');
+const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+const canvas = () => ({ getContext: () => ({}) });
+const w = { document: { createElement: canvas }, console }; w.window = w; vm.createContext(w);
+for (const f of ['js/art.js', 'js/scenes.js', 'js/audio.js', 'js/script.js', 'js/story.js']) vm.runInContext(read(f), w, { filename: f });
+const { ops, labels, errors } = w.Script.parse(w.STORY), bad = [...errors], need = (ok, o, msg) => { if (!ok) bad.push(`第 ${o.line} 行：${msg}`); };
+const names = Object.values(w.Art.CHARS).map(c => c.name), known = ['bg', 'cg', 'show', 'hide', 'bgm', 'se', 'jump', 'if', 'fade', 'title', 'ending'];
+for (const o of ops) {
+  if (o.op === 'say') { if (o.expr) need(w.Art.EXPR[o.expr] && names.includes(o.who), o, `表情 ${o.expr} 或角色 ${o.who} 不存在`); else need(!o.who || o.who === '我' || names.includes(o.who), o, `未知说话人 ${o.who}`); }
+  else if (o.op === 'choice') o.list.forEach(c => need(c.to in labels, o, `标签 ${c.to} 不存在`));
+  else {
+    need(known.includes(o.op), o, `未知指令 @${o.op}`); const [a, b] = o.args;
+    if (o.op === 'bg') need(w.Scenes.BG[a], o, `背景 ${a} 不存在`);
+    if (o.op === 'cg' && a !== 'off') need(w.Scenes.CG[a] && w.Scenes.CG[a].variants[b || 0], o, `CG ${a} ${b} 不存在`);
+    if (o.op === 'show') need(w.Art.CHARS[a] && w.Art.EXPR[b], o, `立绘 ${a} ${b} 不存在`);
+    if (o.op === 'bgm') need(w.Sound.BGM_IDS.includes(a), o, `音乐 ${a} 不存在`);
+    if (o.op === 'se') need(w.Sound.SE_IDS.includes(a), o, `音效 ${a} 不存在`);
+    if (o.op === 'jump') need(a in labels, o, `标签 ${a} 不存在`);
+    if (o.op === 'if') need(w.Script.COND.test(a) && b in labels, o, '条件写法应为 @if lin>=4 标签');
+    if (o.op === 'ending') need(w.ENDINGS[a], o, `结局 ${a} 不存在`);
+  }
+}
+const seen = new Set(), ends = new Set(), todo = [labels.start];
+while (todo.length) { const i = todo.pop(); if (seen.has(i)) continue; const o = ops[i]; if (!o) { bad.push('有一条路线没有结局就结束了'); continue; } seen.add(i); if (o.op === 'choice') o.list.forEach(c => todo.push(labels[c.to])); else if (o.op === 'jump') todo.push(labels[o.args[0]]); else if (o.op === 'if') todo.push(labels[o.args[1]], i + 1); else if (o.op === 'ending') ends.add(o.args[0]); else todo.push(i + 1); }
+ops.forEach((o, i) => need(seen.has(i), o, '这一行永远不会被执行'));
+Object.keys(w.ENDINGS).forEach(e => { if (!ends.has(e)) bad.push(`结局 ${e} 无法达成`); });
+assert.deepStrictEqual(bad, [], bad.join('\n'));
+console.log(`通过：${ops.filter(o => o.op === 'say').length} 句台词，${ops.filter(o => o.op === 'choice').length} 处选项，${ends.size} 个结局均可达成`);
