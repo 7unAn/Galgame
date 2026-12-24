@@ -196,5 +196,5 @@
   function fit() { scale = Math.min(innerWidth / W, innerHeight / H); quality(conf.hd === false ? 1 : scale * (window.devicePixelRatio || 1)); $('#stage').style.transform = `scale(${scale}) translate(-50%, -50%)`; }
   window.addEventListener('resize', fit); fit();
   Sound.setVol({ bgm: conf.bgm, se: conf.se, voice: conf.voice }); Sound.play(GAME.titleBgm); refreshTitle(); if (CustomCG.errors.length) toast(CustomCG.errors[0]);
-  Scenes.preload().then(() => requestAnimationFrame(paint));
+  Scenes.preload().then(() => { const tip = $('#loading'); if (tip) tip.remove(); requestAnimationFrame(paint); });
 })();
