@@ -5,7 +5,7 @@
  *   eyes: [[中心x, 中心y, 半宽, 半高, 倾斜弧度], ...]，避开眉毛；mouth: [x, y, 宽, 高] 或同眼睛的五个数 */
 (function () {
   'use strict';
-  const NX = 44, NY = 66, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), smooth = (a, b, v) => { const k = clamp((v - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
+  const NX = 44, NY = 66, SPILL = 24, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), smooth = (a, b, v) => { const k = clamp((v - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
   const VS = `#version 300 es
   in vec2 pos; in vec2 uv; out vec2 v; uniform vec2 view;
   void main() { v = uv; gl_Position = vec4(pos.x / view.x * 2.0 - 1.0, 1.0 - pos.y / view.y * 2.0, 0.0, 1.0); }`;
@@ -72,15 +72,17 @@
     textures.set(im, x); return x;
   }
 
-  // 每个顶点受哪些部件影响，只在载入时算一次。CG（R.scene）里人物和背景在同一张画上，影响范围收在人物附近，画面四边固定不动
+  // 网格线的位置。CG 的最外圈放到画面以外，那里取到的是边缘像素，头发动起来时四边不会露空
+  const line = (i, n, size, scene) => (scene && i === 0 ? -SPILL : scene && i === n ? size + SPILL : i / n * size);
+  // 每个顶点受哪些部件影响，只在载入时算一次。CG（R.scene）里人物和背景在同一张画上，影响范围收在人物附近
   function weights(R, w, h) {
     const V = [], F = R.face, tall = R.waist - R.neck[1], B = R.body || [R.neck[0], R.neck[1] + tall * 0.45, F.rx * 1.7, tall * 0.8];
     for (let j = 0; j <= NY; j++) for (let i = 0; i <= NX; i++) {
-      const x = i / NX * w, y = j / NY * h, ex = (x - F.cx) / F.rx, ey = (y - F.cy) / F.ry, r = Math.hypot(ex, ey);
-      const pin = R.scene ? smooth(0, 60, Math.min(x, w - x, y, h - y)) : 1, nearHead = R.scene ? (1 - smooth(1.05, 1.9, r)) * pin : 1, nearBody = R.scene ? (1 - smooth(0.75, 1.3, Math.hypot((x - B[0]) / B[2], (y - B[1]) / B[3]))) * pin : 1, reach = F.ry * 0.3;
+      const x = line(i, NX, w, R.scene), y = line(j, NY, h, R.scene), ex = (x - F.cx) / F.rx, ey = (y - F.cy) / F.ry, r = Math.hypot(ex, ey);
+      const nearHead = R.scene ? 1 - smooth(1.05, 1.9, r) : 1, nearBody = R.scene ? 1 - smooth(0.75, 1.3, Math.hypot((x - B[0]) / B[2], (y - B[1]) / B[3])) : 1, reach = F.ry * 0.3;
       const swing = R.swing.map(s => { // 沿根部到末端逐渐变软
         const dx = s.tip[0] - s.root[0], dy = s.tip[1] - s.root[1], L2 = dx * dx + dy * dy, u = ((x - s.root[0]) * dx + (y - s.root[1]) * dy) / L2, cu = clamp(u, 0, 1);
-        const d = Math.hypot(x - s.root[0] - dx * cu, y - s.root[1] - dy * cu) / s.width; return u <= 0 ? 0 : Math.pow(cu, 1.6) * Math.exp(-d * d) * pin;
+        const d = Math.hypot(x - s.root[0] - dx * cu, y - s.root[1] - dy * cu) / s.width; return u <= 0 ? 0 : Math.pow(cu, 1.6) * Math.exp(-d * d);
       });
       V.push({ head: (1 - smooth(R.neck[1] - reach, R.neck[1] + reach, y)) * nearHead, depth: Math.sqrt(Math.max(0, 1 - r * r)), chest: smooth(R.neck[1] - 10, R.neck[1] + tall * 0.29, y) * (1 - smooth(R.neck[1] + tall * 0.58, R.waist, y)) * nearBody, swing });
     }
@@ -118,7 +120,7 @@
     const big = imgs.face.naturalWidth / (R.size || imgs.face.naturalWidth), w = imgs.face.naturalWidth / big, h = imgs.face.naturalHeight / big, cast = R.cast ? R.cast.map(r => ({ swing: [], scene: R.scene, ...r })) : [R];
     const S = states[id] = states[id] || { cast: cast.map(r => actor(r, w, h, t)), data: new Float32Array((NX + 1) * (NY + 1) * 4), face: imgs.face, from: imgs.face, at: -9 };
     if (S.face !== imgs.face) { S.from = S.face; S.face = imgs.face; S.at = t; }
-    const D = S.data; for (let j = 0, n = 0; j <= NY; j++) for (let i = 0; i <= NX; i++) { D[n++] = i / NX * w; D[n++] = j / NY * h; D[n++] = i / NX; D[n++] = j / NY; }
+    const D = S.data; for (let j = 0, n = 0; j <= NY; j++) for (let i = 0; i <= NX; i++) { const x = line(i, NX, w, R.scene), y = line(j, NY, h, R.scene); D[n++] = x; D[n++] = y; D[n++] = x / w; D[n++] = y / h; }
     cast.forEach((r, k) => { const A = S.cast[k]; step(A, r, r.who ? { ...P, talk: P.speaker === r.who ? 1 : 0 } : P, t); bend(A, r, D, w, h); });
     for (let n = 0; n < D.length; n += 4) { D[n] = place.x + D[n] * place.u; D[n + 1] = place.y + D[n + 1] * place.u; }
     gl.viewport(0, 0, cv.width, cv.height); gl.clear(gl.COLOR_BUFFER_BIT); gl.bufferData(gl.ARRAY_BUFFER, D, gl.DYNAMIC_DRAW);

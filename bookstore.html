@@ -19,7 +19,7 @@
       <button data-act="new">开始游戏</button><button data-act="continue">继续游戏</button><button data-act="load">读取存档</button>
       <button data-act="chapters">章节选择</button><button data-act="gallery">CG 与人物鉴赏</button><button data-act="config">设置</button>
     </nav>
-    <p id="loading">正在载入画面 <b>0 / 6</b>，第一次打开要多等几秒……</p>
+    <p id="loading">正在载入画面 <b>0 / 5</b>，第一次打开要多等几秒……</p>
     <small>本作登场角色均为成年人，故事与人物纯属虚构</small>
   </section>
   <section id="play" hidden>
@@ -37,18 +37,19 @@
   <div id="toast"></div>
 </div>
 <script>
-  // 图片包比较大，每载入一个就更新进度
+  // 图片包比较大，每载入一个就更新进度；标题出来以后才载入的，到了就补上
   let packs = 0;
-  document.addEventListener('load', e => { if (/\/pack2?\.js$/.test(e.target.src || '')) document.querySelector('#loading b').textContent = `${++packs} / 6`; }, true);
+  document.addEventListener('load', e => {
+    if (!/\/pack2?\.js$/.test(e.target.src || '')) return;
+    const tip = document.querySelector('#loading b'); if (tip) tip.textContent = `${++packs} / 5`; if (window.Scenes) Scenes.preload();
+  }, true);
 </script>
 <script src="js/art.js"></script>
 <script src="assets/xu/pack.js"></script>
 <script src="assets/xinghe/pack.js"></script>
 <script src="assets/sumian/pack.js"></script>
 <script src="assets/bg/pack.js"></script>
-<script src="assets/cg/pack.js"></script>
 <script src="assets/cg/pack2.js"></script>
-<script src="assets/wear/pack.js"></script>
 <script src="assets/voice/env.js"></script>
 <script src="js/cg-art.js"></script>
 <script src="js/rig.js"></script>
@@ -59,5 +60,12 @@
 <script src="js/script.js"></script>
 <script src="js/story-bookstore.js"></script>
 <script src="js/engine.js"></script>
+<script>
+  // 私服和一半的 CG 开场用不到，等标题出来再依次载入，打开更快
+  (function next(list) {
+    const src = list.shift(); if (!src) return;
+    const s = document.createElement('script'); s.src = src; s.onload = s.onerror = () => next(list); document.body.append(s);
+  })(['assets/cg/pack.js', 'assets/wear/pack.js', 'assets/wear/pack2.js']);
+</script>
 </body>
 </html>

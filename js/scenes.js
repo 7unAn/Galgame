@@ -75,15 +75,15 @@
 
   // ---------- 图片素材 ----------
   const pack = group => (window.ART_PACK || {})[group], images = {};
-  function picture(group, name) {
-    const P = pack(group), key = group + '/' + name; if (!P || !P[name]) return null;
-    if (!images[key]) { images[key] = new Image(); images[key].src = P[name]; }
-    return images[key].complete && images[key].naturalWidth ? images[key] : null;
+  function load(key) {
+    const [group, name] = key.split('/'), src = (pack(group) || {})[name];
+    if (!images[key] && src) { images[key] = new Image(); images[key].src = src; } return images[key];
   }
-  // 启动时建好全部图片，先解码常用的几张；其余由 warm 在用到之前解码，避免换表情时卡顿
-  const decode = key => images[key] && images[key].decode().catch(() => console.warn(`图片 ${key} 无法载入`));
+  function picture(group, name) { const im = load(group + '/' + name); return im && im.complete && im.naturalWidth ? im : null; }
+  // 启动时建好全部图片，先解码常用的几张；其余由 warm 在用到之前解码，避免换表情时卡顿。后到的图片包载入后再调用一次，只补新图
+  const decode = key => load(key) && images[key].decode().catch(() => console.warn(`图片 ${key} 无法载入`));
   function preload() {
-    const keys = []; for (const g in window.ART_PACK || {}) for (const n in window.ART_PACK[g]) { const key = g + '/' + n; images[key] = new Image(); images[key].src = window.ART_PACK[g][n]; if (['normal', 'smile', 'closed', 'talk1', 'talk2', 'bookshop', 'street'].includes(n)) keys.push(key); }
+    const keys = []; for (const g in window.ART_PACK || {}) for (const n in window.ART_PACK[g]) { load(g + '/' + n); if (['normal', 'smile', 'closed', 'talk1', 'talk2', 'bookshop', 'street'].includes(n)) keys.push(g + '/' + n); }
     return Promise.all(keys.map(decode));
   }
   function warm(keys) { for (const k of keys) decode(k); }
@@ -95,9 +95,14 @@
 
   // 换表情时的小动作：受惊跳一下、害羞缩一下、生气抖一抖
   const moods = {};
-  function mood(id, expr, t) { const m = moods[id] = moods[id] || { expr, at: -9 }; if (m.expr !== expr || t < m.at) { m.expr = expr; m.at = t; } return t - m.at; }
+  function mood(id, expr, t) { const m = moods[id] = moods[id] || { expr, at: -9, from: [0, 0], now: [0, 0] }; if (m.expr !== expr || t < m.at) { m.expr = expr; m.at = t; m.from = m.now; } return t - m.at; }
+  // 上一个表情的动作没做完就换了新表情时，用 0.22 秒接过去，不会突然跳回原位
+  function pose(id, expr, u, t) { const m = moods[id], a = act(expr, u, t), k = 1 - ease(u / 0.22); return (m.now = [a[0] + m.from[0] * k, a[1] + m.from[1] * k]); }
   function act(expr, u, t) {
-    const hop = (h, d, n = 1) => (u < d * n ? -Math.abs(Math.sin(u / d * Math.PI)) * h * (1 - u / (d * n) * 0.55) : 0), shake = (a, d) => (u < d ? Math.sin(u * 36) * a * (1 - u / d) : 0), settle = ease(u / 0.35);
+    const hop = (h, d, n = 1) => { // 连跳时每次都平稳起落；单跳落地后轻轻沉一下再回正
+      if (n > 1) return u < d * n ? -(0.5 - 0.5 * Math.cos(u / d * TAU)) * h * (1 - u / (d * n) * 0.55) : 0;
+      if (u < d) return -Math.sin(u / d * Math.PI) * h * (1 - u / d * 0.55); const w = u - d; return Math.PI * h / d * 0.45 / 17.3 * Math.exp(-10 * w) * Math.sin(17.3 * w);
+    }, shake = (a, d) => (u < d ? Math.sin(u * 36) * a * (1 - u / d) : 0), settle = ease(u / 0.35);
     switch (expr) {
       case 'surprise': return [0, hop(20, 0.32)]; case 'laugh': return [0, hop(9, 0.27, 3)]; case 'pout': return [shake(7, 0.5), 0]; case 'dot': return [0, hop(7, 0.18)];
       case 'panic': return [Math.sin(t * 27) * 1.5, hop(7, 0.2, 3)]; case 'dizzy': return [Math.sin(t * 2.6) * 9, Math.abs(Math.sin(t * 2.6)) * 5]; case 'bliss': return [Math.sin(t * 3) * 4, -Math.abs(Math.sin(t * 3)) * 4];
@@ -138,7 +143,7 @@
     if (out) l.drawImage(out, 0, 0, W, H); else { const w = (A.rig.size || im.naturalWidth) * u; strips(l, im, place.x, place.y, w, w * im.naturalHeight / im.naturalWidth, t); } return true;
   }
   function person(c, id, P, t, x, y, s, light, marks) {
-    const l = layerCv.getContext('2d'), u = mood(id, P.expr, t), [ax, ay] = act(P.expr, u, t);
+    const l = layerCv.getContext('2d'), u = mood(id, P.expr, t), [ax, ay] = pose(id, P.expr, u, t);
     l.setTransform(Q, 0, 0, Q, 0, 0); l.globalCompositeOperation = 'source-over'; l.globalAlpha = 1; l.clearRect(0, 0, W, H);
     const drawn = Art.CHARS[id].art && portrait(l, id, Array.isArray(light) ? { ...P, tone: light } : P, t, x + ax * s, y + ay * s, s);
     if (!drawn) { l.save(); l.translate(x + ax * s, y + ay * s); l.scale(s, s); Art.draw(l, id, P, t); l.restore(); }
@@ -595,7 +600,7 @@
   // 专门画的 CG：整张插画用动作系统动起来，坐标写在 js/cg-art.js
   function painted(c, id, vi, v, t) {
     const key = `${id}-${vi}`, im = picture('cg', key), R = (window.CG_ART || {})[key], fx = window.CG_FX || {}, F = fx[key] || fx[id] || { motes: 1 }; if (!im) return false;
-    const k = Math.max(W / im.naturalWidth, H / im.naturalHeight) * (F.shake ? 1.012 : 1), w = im.naturalWidth * k, h = im.naturalHeight * k, place = { x: (W - w) / 2, y: (H - h) / 2 + (F.shake ? bump(t) : 0), u: w / 1672 }, shut = picture('cg', key + '-closed') || im, open = picture('cg', key + '-talk') || im;
+    const k = Math.max(W / im.naturalWidth, H / im.naturalHeight) * (F.shake ? 1.03 : 1.015), w = im.naturalWidth * k, h = im.naturalHeight * k, place = { x: (W - w) / 2, y: (H - h) / 2 + (F.shake ? bump(t) : 0), u: w / 1672 }, shut = picture('cg', key + '-closed') || im, open = picture('cg', key + '-talk') || im;
     const out = R && window.Rig && Rig.render('cg/' + key, { swing: [], scene: true, size: 1672, ...R }, { face: im, shut, half: open, open }, voiced({ talk: v.talk, wind: v.wind, speaker: v.speaker }), t, place);
     c.imageSmoothingQuality = 'high'; if (out) c.drawImage(out, 0, 0, W, H); else c.drawImage(im, place.x, place.y, w, h);
     effects(c, F, t, { im, x: place.x, y: place.y, w, h }); return true;
