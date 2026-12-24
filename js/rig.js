@@ -20,11 +20,21 @@
   }
   vec2 local(vec4 r, float a) { vec2 d = v * size - r.xy; float c = cos(a), s = sin(a); return vec2(d.x * c + d.y * s, d.y * c - d.x * s); }
   float area(vec4 r, float a, float soft) { vec2 q = abs(local(r, a)) / max(r.zw, 1.0); q *= q; return r.z <= 0.0 ? 0.0 : 1.0 - smoothstep(soft, 1.0, sqrt(sqrt(dot(q, q)))); }
-  float closing(vec4 r, float a, float l) { float line = r.w * (l * 2.7 - 1.35); return area(r, a, 0.8) * (1.0 - smoothstep(line - 5.0, line + 5.0, local(r, a).y)); }
+  // 眼皮：上眼皮带着睫毛线落到闭眼的位置，下眼皮最后才合上
+  float upper(vec4 r, vec2 q, float l) { float x = q.x / max(r.z, 1.0); return mix(-r.w * 1.3, r.w * 0.35, l) + r.w * 0.25 * x * x * (1.0 - l); }
+  float closing(vec4 r, float a, float l) {
+    vec2 q = local(r, a); float soft = max(1.5, r.w * 0.11), up = upper(r, q, l), lo = mix(r.w * 1.3, r.w * 0.35, smoothstep(0.5, 1.0, l));
+    return area(r, a, 0.8) * (1.0 - smoothstep(up - soft, up + soft, q.y) * (1.0 - smoothstep(lo - soft, lo + soft, q.y)) * (1.0 - smoothstep(0.82, 0.96, l)));
+  }
+  float lash(vec4 r, float a, float l) { vec2 q = local(r, a); float x = q.x / max(r.z, 1.0); return area(r, a, 0.8) * (1.0 - smoothstep(0.0, max(2.2, r.w * 0.17), abs(q.y - upper(r, q, l)))) * smoothstep(0.03, 0.2, l) * (1.0 - smoothstep(0.7, 0.9, l)) * (1.0 - x * x * x * x); }
   // 口型在合拢、半开、张开之间快速过渡，不停留在两张图重叠的状态
   void main() {
-    vec4 c = tex(face); if (k < 1.0) c = mix(tex(from), c, k);
-    if (lids > 0.01) { float m = 0.0; for (int i = 0; i < ${CAST}; i++) if (lid[i] > 0.01) m = max(m, max(closing(eyes[i * 2], eyeTurn[i * 2], lid[i]), closing(eyes[i * 2 + 1], eyeTurn[i * 2 + 1], lid[i]))); c = mix(c, tex(shut), m); }
+    vec4 c = tex(face); // 换表情：眼睛趁眼皮合着的时候先换好，嘴换得干脆，其余部分慢慢过渡
+    if (k < 1.0) c = mix(tex(from), c, mix(mix(k, min(k * 2.4, 1.0), max(area(eyes[0], eyeTurn[0], 0.8), area(eyes[1], eyeTurn[1], 0.8))), smoothstep(0.35, 0.6, k), area(mouths[0], mouthTurn[0], 0.8)));
+    if (lids > 0.01) {
+      float m = 0.0, e = 0.0; for (int i = 0; i < ${CAST * 2}; i++) { float l = lid[i / 2]; if (l > 0.01) { m = max(m, closing(eyes[i], eyeTurn[i], l)); e = max(e, lash(eyes[i], eyeTurn[i], l)); } }
+      c = mix(c, tex(shut), m); c.rgb = mix(c.rgb, vec3(0.17, 0.11, 0.11) * c.a, e * 0.8);
+    }
     if (talks > 0.0) { vec4 a = tex(half_), b = tex(open_); for (int i = 0; i < ${CAST}; i++) c = mix(c, mix(a, b, smoothstep(0.5, 0.7, talk[i])), area(mouths[i], mouthTurn[i], 0.8) * smoothstep(0.1, 0.3, talk[i])); }
     o = vec4(c.rgb * tone, c.a);
   }`;
@@ -84,14 +94,16 @@
     const goal = { yaw: pose[0] + (n(0.5, 0.4) * 0.35 + S.talk * n(1.9, 2) * 0.22) * m('yaw') + (P.turn || 0) * 0.6, nod: pose[1] + (n(0.62, 1.7) * 0.3 + S.talk * n(2.7, 0.5) * 0.4) * m('nod'), roll: pose[2] + (n(0.41, 3) * 0.014 + S.talk * n(1.4, 1) * 0.008) * m('roll') + clamp(P.tilt || 0, -0.1, 0.1) * 0.5, lean: n(0.33, 5) * 0.0035 * m('roll') + (P.tilt || 0) * 0.55 };
     if (P.expr === 'dizzy') { goal.yaw += Math.sin(t * 2.6) * 0.7; goal.roll += Math.sin(t * 2.6 + 1) * 0.045; } if (P.expr === 'panic') goal.yaw += Math.sin(t * 9) * 0.3;
     for (const key in goal) { const s = S[key], a = (goal[key] - s.x) * 60 - s.v * 14; s.v += a * dt; s.x += s.v * dt; }
-    S.phase += dt * m('speed') * (1.45 + S.talk * 0.35); S.breath = Math.sin(S.phase) * m('breath');
+    S.phase += dt * m('speed') * (1.45 + S.talk * 0.35) * (1 + 0.12 * n(0.13, 7)); const cyc = S.phase / (Math.PI * 2) % 1; // 吸气占四成，呼气占六成
+    S.breath = (cyc < 0.4 ? -Math.cos(cyc / 0.4 * Math.PI) : Math.cos((cyc - 0.4) / 0.6 * Math.PI)) * m('breath');
     const soft = (s, target) => { const a = (target - s.x) * 70 - s.v * 11; s.v = clamp(s.v + a * dt, -60, 60); s.x = clamp(s.x + s.v * dt, -3, 3); };
     soft(S.torso, S.nod.v * 0.35 + S.talk * n(3.1, 2) * 0.9); soft(S.twist, S.yaw.x * 1.4 - S.lean.v * 60);
-    // 弹簧：根部被头或身体带动，末端因惯性滞后，再叠加微风
+    // 弹簧：根部被头或身体带动，末端因惯性滞后，再叠加微风；越长的部分反应越慢，接近极限时逐渐变硬
     const N = Math.max(1, Math.ceil(dt / 0.008)), h = dt / N;
     R.swing.forEach((s, i) => {
-      const q = S.swing[i], drive = s.on === 'body' ? -S.lean.v * 520 : -(S.yaw.v * 13 + S.roll.v * 330 + S.lean.v * 420), wind = (P.wind || 0) * 22 * (s.wind || 1) + n(0.9, i * 1.3) * (s.idle || 1.2);
-      for (let j = 0; j < N; j++) { const a = ((drive * (s.gain || 1) + wind) - q.x) * s.stiff - q.v * s.damp; q.v += a * h; q.x += q.v * h; } q.x = clamp(q.x, -s.max, s.max);
+      const q = S.swing[i], drive = s.on === 'body' ? -S.lean.v * 520 : -(S.yaw.v * 13 + S.roll.v * 330 + S.lean.v * 420), wind = (P.wind || 0) * 22 * (s.wind || 1) + n(0.9, i * 1.3) * (s.idle || 1.2), lag = Math.hypot(s.tip[0] - s.root[0], s.tip[1] - s.root[1]) / (R.face.rx * 12), lim = s.max * 1.5;
+      q.d = (q.d || 0) + (drive - (q.d || 0)) * (1 - Math.exp(-dt / lag)); const goal = lim * Math.tanh((q.d * (s.gain || 1) + wind) / lim);
+      for (let j = 0; j < N; j++) { const a = (goal - q.x) * s.stiff - q.v * s.damp; q.v += a * h; q.x += q.v * h; } q.o = s.max * Math.tanh(q.x / s.max);
     });
     // 口型：有语音时跟随音量（P.mouth，0 到 1），没有时约每秒开合一次，停下时合拢
     const slow = clamp(Math.sin(t * 7.2) * 0.6 + Math.sin(t * 4.3 + 1) * 0.45 + 0.12, 0, 0.85), want = speaks ? (typeof P.mouth === 'number' ? P.mouth : slow) : 0;
@@ -112,7 +124,8 @@
     gl.viewport(0, 0, cv.width, cv.height); gl.clear(gl.COLOR_BUFFER_BIT); gl.bufferData(gl.ARRAY_BUFFER, D, gl.DYNAMIC_DRAW);
     const list = [S.from, S.face, imgs.shut, imgs.half, imgs.open]; gl.activeTexture(gl.TEXTURE7); list.forEach(texture); list.forEach((im, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, texture(im)); });
     const pad = (a, n) => Object.assign(new Float32Array(n), a), eyes = cast.flatMap(r => [0, 1].map(i => oval((r.eyes || [])[i]))), mouths = cast.map(r => oval(r.mouth)), still = imgs.shut === imgs.face || NO_BLINK.includes(P.expr || '-');
-    const lid = cast.map(r => (still || !r.eyes ? 0 : 1 - Art.blinkAt(t, r.seed || 0.8))), talk = cast.map((r, i) => (r.mouth ? S.cast[i].mouth : 0));
+    const sw = t - S.at, swap = S.from === S.face || imgs.shut === imgs.face || S.from === imgs.shut || sw < 0 || sw > 0.32 ? 0 : sw < 0.06 ? sw / 0.06 : sw < 0.15 ? 1 : (1 - (sw - 0.15) / 0.17) ** 2; // 换表情时顺势眨一下
+    const lid = cast.map(r => (r.eyes ? Math.max(swap, still ? 0 : 1 - Art.blinkAt(t, r.seed || 0.8)) : 0)), talk = cast.map((r, i) => (r.mouth ? S.cast[i].mouth : 0));
     gl.uniform2f(U.view, view[0], view[1]); gl.uniform1f(U.k, smooth(0, 0.25, t - S.at)); gl.uniform1f(U.sharp, clamp((place.u * view[2] / big - 0.95) * 1.5, 0, 0.9)); gl.uniform2f(U.size, w, h); gl.uniform2f(U.px, imgs.face.naturalWidth, imgs.face.naturalHeight);
     gl.uniform3fv(U.tone, P.tone || [1, 1, 1]); gl.uniform1f(U.lids, Math.max(...lid)); gl.uniform1fv(U.lid, pad(lid, CAST)); gl.uniform1f(U.talks, Math.max(...talk)); gl.uniform1fv(U.talk, pad(talk, CAST));
     gl.uniform4fv(U.eyes, pad(eyes.flatMap(e => e.slice(0, 4)), CAST * 8)); gl.uniform1fv(U.eyeTurn, pad(eyes.map(e => e[4]), CAST * 2)); gl.uniform4fv(U.mouths, pad(mouths.flatMap(m => m.slice(0, 4)), CAST * 4)); gl.uniform1fv(U.mouthTurn, pad(mouths.map(m => m[4]), CAST));
@@ -123,7 +136,7 @@
     const cr = Math.cos(S.roll.x), sr = Math.sin(S.roll.x), cl = R.scene ? 1 : Math.cos(S.lean.x), sl = R.scene ? 0 : Math.sin(S.lean.x), [nx, ny] = R.neck, K = R.face.rx / 185; let n = 0;
     for (const p of S.V) {
       let x = D[n], y = D[n + 1];
-      p.swing.forEach((k, i) => { if (k > 0.002) { const s = R.swing[i], q = S.swing[i].x * k; x += q; y -= Math.abs(q) * 0.12 * (s.lift || 1); } });
+      p.swing.forEach((k, i) => { if (k > 0.002) { const s = R.swing[i], q = S.swing[i].o * k; x += q; y -= Math.abs(q) * 0.12 * (s.lift || 1); } });
       // 上身作为整体随呼吸、说话和转身轻微起伏，幅度按穿着衣服的真人
       y -= (S.breath * 2.6 * (p.chest + p.head * 0.8) + S.torso.x * p.chest) * K; x += (x - nx) * 0.0045 * S.breath * p.chest + S.twist.x * p.chest * K;
       if (p.head > 0) { // 头：先按脸的弧度错位产生转头感，再绕脖子转动

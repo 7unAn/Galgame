@@ -103,12 +103,12 @@
   } };
 
   function blinkAt(t, seed) {
-    // 每 4 秒左右眨一次眼，偶尔连眨两次
-    const p = 4.1 + seed * 0.7, u = (t + seed * 1.7) % p, n = Math.floor((t + seed * 1.7) / p);
-    const one = x => (x < 0 || x > 0.2 ? 1 : Math.abs(x - 0.09) / 0.1);
-    let v = Math.min(1, one(u));
-    if (n % 3 === 2) v = Math.min(v, one(u - 0.28));
-    return Math.max(0, v);
+    // 平均 4 秒多眨一次，间隔不固定，两成概率连眨两次；闭得快，睁得慢
+    const p = 4.1 + seed * 0.7, h = k => { const x = Math.sin(k * 127.1 + seed * 311.7) * 43758.5453; return x - Math.floor(x); };
+    const one = x => (x < 0 || x > 0.3 ? 1 : x < 0.07 ? 1 - x / 0.07 : x < 0.11 ? 0 : 1 - (1 - (x - 0.11) / 0.19) ** 2), n = Math.floor(t / p);
+    let v = 1;
+    for (let k = n - 1; k <= n + 1; k++) { const at = (k + 0.15 + h(k) * 0.7) * p; v = Math.min(v, one(t - at)); if (h(k + 0.5) < 0.2) v = Math.min(v, one(t - at - 0.34)); }
+    return v;
   }
 
   // 渐变使用绝对坐标，所有发束的明暗因此能对齐
