@@ -1,4 +1,4 @@
-/* 音乐与音效全部由 WebAudio 实时合成，不含任何音频文件。 */
+/* 音乐与音效全部由 WebAudio 实时合成，不含任何音频文件；女主角的配音是 assets/voice 里的 mp3。 */
 (function () {
   'use strict';
   let ac, master, bgmBus, seBus, noiseBuf, timer, cur = null, step = 0, next = 0, rainGain, seaGain;
@@ -57,10 +57,16 @@
   };
   function setVol(v) { Object.assign(vol, v); if (ac) { bgmBus.gain.value = vol.bgm; seBus.gain.value = vol.se; } if (voiceEl) voiceEl.volume = vol.voice; }
   // 逐句语音：文件不存在时静默跳过，连续两次失败后本次不再尝试
-  let voiceEl = null, misses = 0;
+  let voiceEl = null, misses = 0; const ready = new Map();
+  const duck = on => { if (ac) bgmBus.gain.setTargetAtTime(vol.bgm * (on ? 0.6 : 1), ac.currentTime, on ? 0.12 : 0.5); }; // 说话时音乐轻一点
   const Voice = {
-    play(src) { Voice.stop(); if (misses > 1) return; const a = voiceEl = new Audio(src); a.volume = vol.voice; a.onerror = () => { misses++; if (voiceEl === a) voiceEl = null; }; a.onplaying = () => { misses = 0; }; a.onended = () => { if (voiceEl === a) voiceEl = null; }; a.play().catch(() => { if (voiceEl === a) voiceEl = null; }); },
-    stop() { if (voiceEl) { voiceEl.pause(); voiceEl = null; } }, busy: () => !!voiceEl,
+    play(src) {
+      Voice.stop(); if (misses > 1) return; const a = voiceEl = ready.get(src) || new Audio(src), end = () => { if (voiceEl === a) { voiceEl = null; duck(false); } }; ready.delete(src);
+      a.volume = vol.voice; a.onerror = () => { misses++; end(); }; a.onplaying = () => { misses = 0; duck(true); }; a.onended = end; a.play().catch(end);
+    },
+    // 提前载入接下来几句，点击后马上能听到
+    prepare(list) { for (const src of list) if (!ready.has(src)) { const a = new Audio(); a.preload = 'auto'; a.src = src; ready.set(src, a); } while (ready.size > 8) ready.delete(ready.keys().next().value); },
+    stop() { if (voiceEl) { voiceEl.pause(); voiceEl = null; duck(false); } }, busy: () => !!voiceEl,
     // 当前音量 0 到 1，供口型使用；数据由 tools/voice-env.py 生成，每秒 20 个，没有时返回 null
     level() { if (!voiceEl) return null; const e = (window.VOICE_ENV || {})[voiceEl.src.split('/').pop().replace(/\.\w+$/, '')]; return e ? (parseInt(e[Math.floor(voiceEl.currentTime * 20)] || '0', 36) || 0) / 35 : null; },
   };

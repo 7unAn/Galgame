@@ -87,9 +87,20 @@
   }
   const snapshot = () => JSON.parse(JSON.stringify({ S, log: log.slice(-80), text: line ? line.full : '', time: Date.now() }));
   const voices = {}; for (const o of ops) if (o.ja) voices[o.who + o.text] = GAME.voiceBase + byName[o.who] + '/' + Script.voiceId(byName[o.who], o.ja) + '.mp3';
-  const voiceOf = (who, text) => voices[who + text] || null;
-  // 提前解码接下来几句要用的图片
-  function ahead() { const keys = [], P = window.ART_PACK || {}; for (const o of ops.slice(S.pc, S.pc + 14)) { if (o.op === 'say' && o.expr) keys.push(byName[o.who] + '/' + o.expr); else if (o.op === 'show') keys.push(o.args[0] + '/' + (o.args[1] || 'normal')); else if (o.op === 'bg') keys.push('bg/' + o.args[0]); else if (o.op === 'cg') for (const s of ['', '-closed', '-talk']) keys.push(`cg/${o.args[0]}-${o.args[1] || 0}${s}`); } Scenes.warm([...new Set(keys)].filter(k => { const [g, n] = k.split('/'); return P[g] && P[g][n]; })); }
+  // env.js 里登记了配好音的台词；没登记的句子不去读取，方便分批配音
+  const voiceOf = (who, text) => { const v = voices[who + text], E = window.VOICE_ENV; return v && (!E || E[v.split('/').pop().slice(0, -4)]) ? v : null; };
+  // 提前解码接下来几句要用的图片，载入接下来两句语音
+  function ahead() {
+    const keys = [], P = window.ART_PACK || {};
+    for (const o of ops.slice(S.pc, S.pc + 14)) {
+      if (o.op === 'say' && o.expr) keys.push(byName[o.who] + '/' + o.expr);
+      else if (o.op === 'show') keys.push(o.args[0] + '/' + (o.args[1] || 'normal'));
+      else if (o.op === 'bg') keys.push('bg/' + o.args[0]);
+      else if (o.op === 'cg') for (const s of ['', '-closed', '-talk']) keys.push(`cg/${o.args[0]}-${o.args[1] || 0}${s}`);
+    }
+    Scenes.warm([...new Set(keys)].filter(k => { const [g, n] = k.split('/'); return P[g] && P[g][n]; }));
+    if (window.VOICE_ENV) Sound.Voice.prepare(ops.slice(S.pc + 1, S.pc + 9).filter(o => o.op === 'say').map(o => voiceOf(o.who, o.text)).filter(Boolean).slice(0, 2));
+  }
   // 换成夸张表情时配一个小音效
   const REACT = { surprise: 'pop', dot: 'pop', panic: 'flurry', pout: 'huff', jito: 'drip', dizzy: 'dizzy', proud: 'twinkle', bliss: 'twinkle' };
   function react(from, to) { if (from !== to && REACT[to] && !skipping()) Sound.se(REACT[to]); }
