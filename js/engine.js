@@ -40,7 +40,11 @@
       if (S.cg) Scenes.drawCG(ctx, S.cg[0], S.cg[1], now, cgT, speaking && speaking === CG[S.cg[0]].char ? 1 : 0);
       else {
         Scenes.drawBG(ctx, S.bg, now);
-        for (const ch of S.chars) { ch.a = Math.min(1, (ch.a || 0) + dt * 3.5); Scenes.drawSprite(ctx, ch.id, { expr: ch.expr, pose: (GAME.poses[ch.id] || {})[ch.expr], outfit: (S.wear || {})[ch.id], talk: speaking === ch.id ? 1 : 0, turn: (W / 2 - ch.x) / 1100 }, now, ch.x, S.bg, ch.a); }
+        // 说话的人画在最前面，其他人稍微压暗；换位置时滑过去
+        for (const ch of [...S.chars].sort((a, b) => (a.id === speaking) - (b.id === speaking))) {
+          ch.a = Math.min(1, (ch.a || 0) + dt * 3.5); ch.at = ch.at === undefined ? ch.x : ch.at + (ch.x - ch.at) * (1 - Math.exp(-dt * 7)); const quiet = S.chars.length > 1 && speaking && S.chars.some(o => o.id === speaking) && speaking !== ch.id ? 1 : 0; ch.dim = (ch.dim || 0) + (quiet - (ch.dim || 0)) * (1 - Math.exp(-dt * 8));
+          Scenes.drawSprite(ctx, ch.id, { expr: ch.expr, pose: (GAME.poses[ch.id] || {})[ch.expr], outfit: (S.wear || {})[ch.id], talk: speaking === ch.id ? 1 : 0, turn: (W / 2 - ch.at) / 1100, dim: ch.dim }, now, ch.at, S.bg, ch.a);
+        }
       }
     }
     if (fadeT < 1) { ctx.globalAlpha = 1 - Scenes.ease(fadeT); ctx.drawImage(prev, 0, 0, W, H); ctx.globalAlpha = 1; }
@@ -54,7 +58,7 @@
   const COMMANDS = {
     bg(a) { if (S.bg !== a[0] || S.cg) transition(); S.bg = a[0]; S.cg = null; },
     cg(a) { if (a[0] === 'off') { transition(); S.cg = null; } else setCG(a[0], Number(a[1] || 0)); },
-    show(a) { const old = S.chars.find(c => c.id === a[0]); if (old) { old.expr = a[1]; if (a[2]) old.x = Number(a[2]); } else S.chars.push({ id: a[0], expr: a[1] || 'normal', x: Number(a[2] || 640) }); },
+    show(a) { const old = S.chars.find(c => c.id === a[0]); react(old && old.expr, a[1]); if (old) { old.expr = a[1]; if (a[2]) old.x = Number(a[2]); } else S.chars.push({ id: a[0], expr: a[1] || 'normal', x: Number(a[2] || 640) }); },
     wear(a) { S.wear = Object.assign({}, S.wear, { [a[0]]: a[1] === 'default' ? undefined : a[1] }); },
     hide(a) { if (S.chars.length) transition(); S.chars = a[0] === 'all' ? [] : S.chars.filter(c => c.id !== a[0]); },
     bgm(a) { S.bgm = a[0]; Sound.play(a[0]); }, se(a) { if (!skipping()) Sound.se(a[0]); },
@@ -84,10 +88,13 @@
   const voiceOf = (who, text) => voices[who + text] || null;
   // 提前解码接下来几句要用的图片
   function ahead() { const keys = [], P = window.ART_PACK || {}; for (const o of ops.slice(S.pc, S.pc + 14)) { if (o.op === 'say' && o.expr) keys.push(byName[o.who] + '/' + o.expr); else if (o.op === 'show') keys.push(o.args[0] + '/' + (o.args[1] || 'normal')); else if (o.op === 'bg') keys.push('bg/' + o.args[0]); else if (o.op === 'cg') for (const s of ['', '-closed', '-talk']) keys.push(`cg/${o.args[0]}-${o.args[1] || 0}${s}`); } Scenes.warm([...new Set(keys)].filter(k => { const [g, n] = k.split('/'); return P[g] && P[g][n]; })); }
+  // 换成夸张表情时配一个小音效
+  const REACT = { surprise: 'pop', dot: 'pop', panic: 'flurry', pout: 'huff', jito: 'drip', dizzy: 'dizzy', proud: 'twinkle', bliss: 'twinkle' };
+  function react(from, to) { if (from !== to && REACT[to] && !skipping()) Sound.se(REACT[to]); }
   function say(o) {
     ahead();
     const v = voiceOf(o.who, o.text); if (v && !skipping()) Sound.Voice.play(v); else Sound.Voice.stop();
-    const id = byName[o.who], ch = S.chars.find(c => c.id === id); if (ch && o.expr) ch.expr = o.expr;
+    const id = byName[o.who], ch = S.chars.find(c => c.id === id); if (ch && o.expr) { react(ch.expr, o.expr); ch.expr = o.expr; }
     const h = hash(o.who + o.text); line = { who: o.who, full: o.text, shown: 0, acc: 0, wasRead: !!prog.read[h], h };
     $('#name').textContent = o.who; $('#text').textContent = ''; log.push([o.who, o.text]); if (log.length > 300) log.shift(); store.set('auto', snapshot());
   }

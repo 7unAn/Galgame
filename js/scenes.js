@@ -141,6 +141,7 @@
     // 全身由上到下渐暗，让人物有体积感
     l.globalCompositeOperation = 'source-atop'; l.fillStyle = vgrad(l, [[0, 'rgba(24,20,48,0)'], [1, 'rgba(24,20,48,.3)']], y + 150 * s, y + 620 * s); l.fillRect(0, 0, W, H); l.globalCompositeOperation = 'source-over';
     if (light) { l.globalCompositeOperation = 'source-atop'; light(l); l.globalCompositeOperation = 'source-over'; l.globalAlpha = 1; }
+    if (P.dim) { l.globalCompositeOperation = 'source-atop'; l.fillStyle = `rgba(26,26,58,${0.17 * P.dim})`; l.fillRect(0, 0, W, H); l.globalCompositeOperation = 'source-over'; }
     c.drawImage(layerCv, 0, 0, W, H);
     if (marks) mark(c, P.expr, u, x + ax * s, y + ay * s, s, t);
   }
@@ -464,6 +465,7 @@
   };
 
   Object.assign(CG, {
+    title: { title: '标题画面', variants: [{ name: '主视觉' }], draw(c, t) { BG.street.draw(c, t); } },
     hotpot: { title: '四个人的火锅', camera: [[640, 400, 1.24], [640, 360, 1.0], 9], variants: [{ name: '热闹', a: ['laugh', 'smile', 'normal'] }, { name: '停了半秒', a: ['surprise', 'shy', 'surprise'] }], draw(c, t, v) {
       BG.bookshop.draw(c, t); const L = sideLight('#ffd09a', 0.16, '#5a5588', 0.16);
       person(c, 'xinghe', { expr: v.a[0], turn: 0.4 }, t, 300, 300, 0.82, L); person(c, 'sumian', { expr: v.a[2], turn: -0.4 }, t, 980, 300, 0.82, L); person(c, 'xu', { expr: v.a[1] }, t, 640, 268, 0.82, L);
@@ -532,11 +534,22 @@
   }
   function effects(c, F, t) {
     if (!F) return;
-    if (F.snow !== undefined) { const areas = F.snow || [[[0, 0], [W, 0], [W, H], [0, H]]]; for (const poly of areas) snow(c, t, F.snow ? 70 : 130, F.snow ? 0.75 : 0.9, k => { poly.forEach(([x, y], i) => (i ? k.lineTo(x, y) : k.moveTo(x, y))); k.closePath(); }); }
+    if (F.snow !== undefined) { const areas = F.snow || [[[0, 0], [W, 0], [W, H], [0, H]]]; c.save(); if (F.snow) { c.beginPath(); for (const poly of areas) { poly.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.closePath(); } c.clip(); } flakes(c, t, !F.snow); c.restore(); }
     for (const [x, y, r, col] of F.glow || []) glow(c, x, y, r, col || 'rgba(255,205,140,.4)', 0.55 * flicker(t + x));
     for (const [x, y, k] of F.steam || []) steam(c, x, y, t, k || 1);
-    if (F.motes) motes(c, t, F.motes[0], F.motes[1]); if (F.confetti) confetti(c, t);
+    if (F.motes) dust(c, t); if (F.confetti) confetti(c, t);
   }
+  // 柔边的雪：远处细密而慢，近处大而虚；只在室外才有近景
+  const puff = () => still('puff', c => { const g = c.createRadialGradient(40, 40, 0, 40, 40, 40); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.45, 'rgba(255,255,255,.75)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, 80, 80); });
+  function flakes(c, t, open) {
+    const im = puff(), k = im.width / W; c.save();
+    for (let i = 0; i < (open ? 190 : 110); i++) {
+      const [a, b, z] = drops[i % 220], near = open && i % 19 === 0, r = near ? 9 + z * 11 : 1.6 + z * 3.4, v = near ? 120 + z * 60 : 26 + z * 46, y = ((b * 780 + t * v) % 780) - 30, x = (((a * 1400 + Math.sin(t * (0.5 + z * 0.4) + i) * (14 + z * 22) - t * (near ? 34 : 9)) % 1400) + 1400) % 1400 - 60;
+      c.globalAlpha = near ? 0.3 : 0.45 + z * 0.45; c.drawImage(im, 0, 0, 80 * k, 80 * k, x - r, y - r, r * 2, r * 2);
+    }
+    c.restore();
+  }
+  function dust(c, t) { const im = puff(), k = im.width / W; c.save(); for (let i = 0; i < 30; i++) { const [a, b, z] = drops[i + 90], u = (t * 0.022 + a) % 1, r = 1.2 + z * 1.9; c.globalAlpha = Math.sin(u * Math.PI) * (0.18 + z * 0.3); c.drawImage(im, 0, 0, 80 * k, 80 * k, b * W + Math.sin(t * 0.4 + i) * 24 - r, H * 0.95 - u * H * 0.9 - r, r * 2, r * 2); } c.restore(); }
   function confetti(c, t) { for (let i = 0; i < 40; i++) { const [a, b, z] = drops[i + 60], y = ((b * 760 + t * (40 + z * 60)) % 760) - 20; c.save(); c.translate(a * W + Math.sin(t + i) * 26, y); c.rotate(t * 2 + i); c.fillStyle = ['#ffe39a', '#dfe6ff', '#ffc2cf'][i % 3]; c.globalAlpha = 0.8; c.fillRect(-4, -2, 8, 4); c.restore(); } }
   function drawBG(c, id, t) { const im = picture('bg', id); if (im) { cover(c, im, t); effects(c, FX[id], t); } else (BG[id] || BG.black).draw(c, t); }
 

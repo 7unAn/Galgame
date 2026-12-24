@@ -49,6 +49,10 @@
     bell() { const t = ac.currentTime; [0, 0.28].forEach(d => { note(88, t + d, 0.9, 0.12, 'sine', seBus); note(100, t + d, 0.5, 0.05, 'sine', seBus); }); },
     page() { burst('highpass', 1800, 4200, 0.28, 0.22); }, cup() { note(91, ac.currentTime, 0.25, 0.1, 'triangle', seBus); note(98, ac.currentTime + 0.03, 0.18, 0.05, 'sine', seBus); },
     step() { [0, 420, 840].forEach(d => setTimeout(() => burst('bandpass', 1500, 500, 0.16, 0.32), d)); }, press() { [0, 620, 1240].forEach(d => setTimeout(() => { burst('lowpass', 420, 90, 0.22, 0.8); burst('bandpass', 2400, 1200, 0.08, 0.2); }, d)); },
+    pop() { const t = ac.currentTime; note(79, t, 0.07, 0.1, 'triangle', seBus); note(91, t + 0.05, 0.12, 0.09, 'triangle', seBus); },
+    flurry() { const t = ac.currentTime; [88, 84, 88, 84].forEach((n, i) => note(n, t + i * 0.06, 0.06, 0.07, 'triangle', seBus)); },
+    huff() { burst('bandpass', 760, 320, 0.2, 0.35); }, drip() { const t = ac.currentTime; note(96, t, 0.1, 0.06, 'sine', seBus); note(89, t + 0.11, 0.2, 0.06, 'sine', seBus); },
+    dizzy() { const t = ac.currentTime; [83, 79, 83, 79, 76].forEach((n, i) => note(n, t + i * 0.13, 0.16, 0.06, 'sine', seBus)); }, twinkle() { const t = ac.currentTime; [96, 100, 103].forEach((n, i) => note(n, t + i * 0.07, 0.35, 0.05, 'sine', seBus)); },
     horn() { const t = ac.currentTime; [45, 52, 57].forEach(n => note(n, t, 2.2, 0.16, 'sawtooth', seBus)); },
   };
   function setVol(v) { Object.assign(vol, v); if (ac) { bgmBus.gain.value = vol.bgm; seBus.gain.value = vol.se; } if (voiceEl) voiceEl.volume = vol.voice; }
