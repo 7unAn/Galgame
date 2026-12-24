@@ -18,13 +18,17 @@
   const fresh = () => ({ pc: 0, wear: {}, bg: 'black', cg: null, chars: [], bgm: null, vars: { lin: 0, gu: 0 }, title: '' });
 
   // ---------- 画面 ----------
-  const ctx = $('#view').getContext('2d'), prev = document.createElement('canvas'); prev.width = W; prev.height = H;
+  const screen = $('#view'), ctx = screen.getContext('2d'), prev = document.createElement('canvas');
+  // Q：画布像素倍率。按屏幕真实像素绘制，画得太慢时自动降低
+  let Q = 0, cap = 2.5; const pace = { t: 0, n: 0 };
+  function quality(q) { q = Math.max(1, Math.min(cap, q)); if (Math.abs(q - Q) < 0.04) return; Q = q; for (const cv of [screen, prev]) { cv.width = Math.round(W * Q); cv.height = Math.round(H * Q); } fadeT = 1; Scenes.setQuality(Q); }
   let now = 0, last = 0, bgT = 0, cgT = 0, fadeT = 1, viewer = null;
-  function transition() { if (skipping()) { fadeT = 1; return; } prev.getContext('2d').drawImage($('#view'), 0, 0); fadeT = 0; }
+  function transition() { if (skipping()) { fadeT = 1; return; } prev.getContext('2d').drawImage(screen, 0, 0); fadeT = 0; }
   function paint(ts) {
     requestAnimationFrame(paint);
     const dt = Math.min(0.1, (ts - last) / 1000 || 0); last = ts; now += dt; fadeT += dt / 0.7;
-    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.fillStyle = '#05070c'; ctx.fillRect(0, 0, W, H);
+    pace.t += dt; if (++pace.n && pace.t > 3) { if (pace.n / pace.t < 24 && Q > 1) { cap = Math.max(1, Q * 0.75); fit(); } pace.t = pace.n = 0; }
+    ctx.setTransform(Q, 0, 0, Q, 0, 0); ctx.globalAlpha = 1; ctx.fillStyle = '#05070c'; ctx.fillRect(0, 0, W, H);
     if (viewer) {
       if (viewer.playing) { viewer.t += dt * viewer.speed; viewer.cam += dt * viewer.speed; }
       const z = viewer.zoom, mx = W / 2 * (1 - 1 / z), my = H / 2 * (1 - 1 / z); viewer.x = Math.max(-mx, Math.min(mx, viewer.x)); viewer.y = Math.max(-my, Math.min(my, viewer.y));
@@ -39,7 +43,7 @@
         for (const ch of S.chars) { ch.a = Math.min(1, (ch.a || 0) + dt * 3.5); Scenes.drawSprite(ctx, ch.id, { expr: ch.expr, pose: (GAME.poses[ch.id] || {})[ch.expr], outfit: (S.wear || {})[ch.id], talk: speaking === ch.id ? 1 : 0, turn: (W / 2 - ch.x) / 1100 }, now, ch.x, S.bg, ch.a); }
       }
     }
-    if (fadeT < 1) { ctx.globalAlpha = 1 - Scenes.ease(fadeT); ctx.drawImage(prev, 0, 0); ctx.globalAlpha = 1; }
+    if (fadeT < 1) { ctx.globalAlpha = 1 - Scenes.ease(fadeT); ctx.drawImage(prev, 0, 0, W, H); ctx.globalAlpha = 1; }
     if (mode === 'play') tick(dt, ts);
   }
 
@@ -78,7 +82,10 @@
   const snapshot = () => JSON.parse(JSON.stringify({ S, log: log.slice(-80), text: line ? line.full : '', time: Date.now() }));
   const voices = {}; for (const o of ops) if (o.ja) voices[o.who + o.text] = GAME.voiceBase + byName[o.who] + '/' + Script.voiceId(byName[o.who], o.ja) + '.mp3';
   const voiceOf = (who, text) => voices[who + text] || null;
+  // 提前解码接下来几句要用的图片
+  function ahead() { const keys = [], P = window.ART_PACK || {}; for (const o of ops.slice(S.pc, S.pc + 14)) { if (o.op === 'say' && o.expr) keys.push(byName[o.who] + '/' + o.expr); else if (o.op === 'show') keys.push(o.args[0] + '/' + (o.args[1] || 'normal')); else if (o.op === 'bg') keys.push('bg/' + o.args[0]); else if (o.op === 'cg') for (const s of ['', '-closed', '-talk']) keys.push(`cg/${o.args[0]}-${o.args[1] || 0}${s}`); } Scenes.warm([...new Set(keys)].filter(k => { const [g, n] = k.split('/'); return P[g] && P[g][n]; })); }
   function say(o) {
+    ahead();
     const v = voiceOf(o.who, o.text); if (v && !skipping()) Sound.Voice.play(v); else Sound.Voice.stop();
     const id = byName[o.who], ch = S.chars.find(c => c.id === id); if (ch && o.expr) ch.expr = o.expr;
     const h = hash(o.who + o.text); line = { who: o.who, full: o.text, shown: 0, acc: 0, wasRead: !!prog.read[h], h };
@@ -154,8 +161,9 @@
   function config() {
     const range = (name, key, min, max, step, show) => { const r = el('label', 'row', ''), i = el('input'), v = el('span', '', show(conf[key])); Object.assign(i, { type: 'range', min, max, step }); i.value = conf[key]; i.oninput = () => { conf[key] = Number(i.value); v.textContent = show(conf[key]); store.set('conf', conf); Sound.setVol({ bgm: conf.bgm, se: conf.se, voice: conf.voice }); }; r.append(el('span', '', name), i, v); return r; };
     const pct = v => Math.round(v * 100) + '%', r = el('label', 'row'), i = el('input'); i.type = 'checkbox'; i.checked = conf.skipAll; i.onchange = () => { conf.skipAll = i.checked; store.set('conf', conf); }; r.append(el('span', '', '快进未读内容'), i);
+    const hd = el('label', 'row'), hi = el('input'); hi.type = 'checkbox'; hi.checked = conf.hd !== false; hi.onchange = () => { conf.hd = hi.checked; cap = 2.5; store.set('conf', conf); fit(); }; hd.append(el('span', '', '高清画面'), hi);
     const f = el('button', 'tile'); f.style.minHeight = 0; f.append(el('div', '', '切换全屏')); f.onclick = () => { if (document.fullscreenElement) document.exitFullscreen(); else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => toast('浏览器不允许全屏')); };
-    panel('设置', range('文字速度', 'text', 15, 120, 5, v => v + ' 字/秒'), range('自动播放间隔', 'auto', 500, 4000, 100, v => (v / 1000).toFixed(1) + ' 秒'), range('音乐音量', 'bgm', 0, 1, 0.05, pct), range('音效音量', 'se', 0, 1, 0.05, pct), ...(GAME.voiceBase ? [range('语音音量', 'voice', 0, 1, 0.05, pct)] : []), r, f,
+    panel('设置', range('文字速度', 'text', 15, 120, 5, v => v + ' 字/秒'), range('自动播放间隔', 'auto', 500, 4000, 100, v => (v / 1000).toFixed(1) + ' 秒'), range('音乐音量', 'bgm', 0, 1, 0.05, pct), range('音效音量', 'se', 0, 1, 0.05, pct), ...(GAME.voiceBase ? [range('语音音量', 'voice', 0, 1, 0.05, pct)] : []), r, hd, f,
       el('p', 'keys', '空格 / 回车 / 点击：继续　Ctrl：按住快进　A：自动　H / 右键：隐藏界面　L：回顾　Esc：返回'));
   }
   function showLog() { panel('回顾', ...log.map(([w, t, pick]) => { const r = el('div', 'log'); r.append(el('b', '', pick ? '选择' : w), el('span', pick ? 'pick' : '', t)); const v = voiceOf(w, t); if (v) { const b = el('button', 'replay', '重听'); b.onclick = () => Sound.Voice.play(v); r.append(b); } return r; })); $('#body').scrollTop = 1e6; }
@@ -185,7 +193,7 @@
     if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); Sound.init(); advance(); } else if (e.key === 'a') ACT.auto(); else if (e.key === 'h') $('#play').classList.toggle('clean'); else if (e.key === 'l') showLog();
   });
   window.addEventListener('keyup', e => { if (e.key === 'Control') ctrl = false; }); window.addEventListener('blur', () => { ctrl = false; });
-  function fit() { scale = Math.min(innerWidth / W, innerHeight / H); $('#stage').style.transform = `scale(${scale}) translate(-50%, -50%)`; }
+  function fit() { scale = Math.min(innerWidth / W, innerHeight / H); quality(conf.hd === false ? 1 : scale * (window.devicePixelRatio || 1)); $('#stage').style.transform = `scale(${scale}) translate(-50%, -50%)`; }
   window.addEventListener('resize', fit); fit();
   Sound.setVol({ bgm: conf.bgm, se: conf.se, voice: conf.voice }); Sound.play(GAME.titleBgm); refreshTitle(); if (CustomCG.errors.length) toast(CustomCG.errors[0]);
   Scenes.preload().then(() => requestAnimationFrame(paint));

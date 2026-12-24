@@ -17,6 +17,15 @@
     tease:   { open: 0.68, brow: 0.05, by: -4, mouth: 'smirk', blush: 0.35, lx: 0,   ly: 0 },
     tender:  { open: 0.58, brow: -0.12, by: -2, mouth: 'smile', blush: 0.75, lx: 0,   ly: 0.1 },
     closed:  { open: 0,    brow: -0.08, by: 0,  mouth: 'soft',  blush: 0.5,  lx: 0,   ly: 0 },
+    // 搞笑颜艺
+    pout:    { open: 0.8,  brow: 0.26, by: 5,  mouth: 'puff',  blush: 0.8,  lx: 0.6, ly: 0 },
+    jito:    { open: 0.4,  brow: 0.03, by: 3,  mouth: 'flat',  blush: 0.05, lx: 0,   ly: 0 },
+    dizzy:   { open: 0,    brow: -0.2, by: -4, mouth: 'wave',  blush: 0.5,  lx: 0,   ly: 0, eyes: 'spiral' },
+    dot:     { open: 0,    brow: -0.06, by: -9, mouth: 'dot',  blush: 0.1,  lx: 0,   ly: 0, eyes: 'dot' },
+    bliss:   { open: 0,    brow: -0.14, by: -5, mouth: 'cat',  blush: 0.9,  lx: 0,   ly: 0, happy: true },
+    proud:   { open: 0.58, brow: 0.14, by: -6, mouth: 'smirk', blush: 0.3,  lx: 0,   ly: 0.15 },
+    panic:   { open: 0,    brow: -0.24, by: -3, mouth: 'wave', blush: 1,    lx: 0,   ly: 0, eyes: 'cross' },
+    teary:   { open: 0.95, brow: -0.26, by: -2, mouth: 'small', blush: 0.6, lx: 0,   ly: 0.1, tear: true },
   };
 
   const CHARS = {
@@ -36,22 +45,6 @@
     name: '知遥', long: false, bun: true, seed: 0.8, outfit: 'coat', skin: '#fdeae1', skinSh: '#e6bdb4', line: '#6d4a55',
     hair: ['#40363a', '#6a5b5c', '#b9a6a0', '#524648'], hairLine: '#2f2629',
     iris: ['#3d3234', '#857069', '#cbb7a8'], lip: '#c26a72',
-    // 图片立绘；文件不存在时自动改用代码绘制。坐标是立绘原图（1024×1536）的像素位置，含义见 js/rig.js
-    art: {
-      base: 'assets/xu/', cx: 490, eyeY: 381, unit: 0.833, eyes: [386, 338, 200, 86],
-      files: { normal: 'normal', smile: 'smile', shy: 'shy', surprise: 'surprise', closed: 'closed', laugh: 'laugh', tender: 'tender', tease: 'tease', sad: 'sad', serious: 'serious', talk1: 'talk1', talk2: 'talk2' },
-      instead: { laugh: 'smile', tender: 'smile', tease: 'smile', sad: 'normal', serious: 'normal', talk1: 'normal', talk2: 'surprise' },
-      rig: {
-        face: { cx: 490, cy: 350, rx: 175, ry: 215 }, neck: [500, 575], waist: 1010, eyes: [386, 338, 200, 86], mouth: [440, 440, 100, 62],
-        swing: [
-          { root: [372, 330], tip: [352, 620], width: 46, stiff: 46, damp: 5, max: 16, gain: 1 },
-          { root: [612, 330], tip: [632, 620], width: 46, stiff: 42, damp: 5, max: 16, gain: 1 },
-          { root: [490, 210], tip: [450, 335], width: 80, stiff: 90, damp: 9, max: 5, gain: 0.3, idle: 0.5 },
-          { root: [380, 960], tip: [350, 1300], width: 120, stiff: 26, damp: 5, max: 10, on: 'body', idle: 1.6 },
-          { root: [640, 960], tip: [670, 1300], width: 120, stiff: 24, damp: 5, max: 10, on: 'body', idle: 1.6 },
-        ],
-      },
-    },
   };
 
   CHARS.xinghe = {
@@ -63,8 +56,51 @@
     hair: ['#15161d', '#2c2f3b', '#7d87a0', '#1c1e27'], hairLine: '#0b0c11', iris: ['#27384a', '#6485a0', '#bcd6e2'], lip: '#b85d64',
   };
 
-  // 另外两位的立绘参数与久世知遥同一格式；坐标按各自的立绘校准
-  for (const id of ['xinghe', 'sumian']) { const A = CHARS.xu.art; CHARS[id].art = { ...A, base: `assets/${id}/`, rig: JSON.parse(JSON.stringify(A.rig)) }; }
+  // 图片立绘；没有图片时自动改用代码绘制。坐标是原图（1024×1536）的像素位置，含义见 js/rig.js。
+  // motion 是待机动作的性格：木绵几乎不动，星禾停不下来
+  const instead = { tender: 'smile', laugh: 'smile', tease: 'smile', sad: 'normal', serious: 'normal', talk1: 'normal', talk2: 'surprise', pout: 'serious', jito: 'tease', dizzy: 'surprise', dot: 'surprise', bliss: 'laugh', proud: 'tease', panic: 'shy', teary: 'sad' };
+  CHARS.xu.art = { base: 'assets/xu/', cx: 490, eyeY: 381, unit: 0.833, instead, rig: {
+    size: 1024,
+    face: { cx: 495, cy: 350, rx: 190, ry: 200 }, neck: [545, 562], waist: 1010, eyes: [[428, 394, 38, 21, -0.21], [546, 369, 38, 21, -0.21]], mouth: [458, 436, 94, 68], seed: 0.8, motion: { speed: 0.92, yaw: 0.9, nod: 1, roll: 1.1 },
+    swing: [
+      { root: [350, 335], tip: [376, 592], width: 34, stiff: 40, damp: 3.6, max: 15, gain: 1, idle: 1.6 },
+      { root: [330, 350], tip: [316, 482], width: 18, stiff: 62, damp: 4.6, max: 10, gain: 0.8, idle: 1.3 },
+      { root: [604, 420], tip: [580, 626], width: 20, stiff: 44, damp: 3.8, max: 12, gain: 0.9, idle: 1.5 },
+      { root: [668, 340], tip: [672, 512], width: 20, stiff: 80, damp: 6, max: 5, gain: 0.4, idle: 0.8 },
+      { root: [458, 250], tip: [492, 390], width: 26, stiff: 100, damp: 9, max: 4, gain: 0.25, idle: 0.5 },
+      { root: [430, 462], tip: [431, 494], width: 14, stiff: 60, damp: 3, max: 10, gain: 0.7, idle: 0.5, wind: 0.3 },
+      { root: [606, 430], tip: [608, 464], width: 14, stiff: 60, damp: 3, max: 10, gain: 0.7, idle: 0.5, wind: 0.3 },
+      { root: [385, 960], tip: [330, 1240], width: 90, stiff: 26, damp: 4.5, max: 9, on: 'body', idle: 1.6 },
+      { root: [500, 970], tip: [590, 1262], width: 100, stiff: 24, damp: 4.5, max: 9, on: 'body', idle: 1.6 },
+    ],
+  } };
+  CHARS.xinghe.art = { base: 'assets/xinghe/', cx: 502, eyeY: 349, unit: 0.81, instead, rig: {
+    size: 1024,
+    face: { cx: 505, cy: 325, rx: 185, ry: 190 }, neck: [530, 520], waist: 985, eyes: [[444, 358, 38, 20, -0.17], [556, 339, 38, 20, -0.17]], mouth: [474, 402, 90, 62], seed: 1.6, motion: { speed: 1.18, yaw: 1.35, nod: 1.3, roll: 1.3 },
+    swing: [
+      { root: [372, 330], tip: [372, 515], width: 42, stiff: 48, damp: 4, max: 13, gain: 1, idle: 1.4 },
+      { root: [652, 330], tip: [652, 515], width: 38, stiff: 52, damp: 4.2, max: 13, gain: 1, idle: 1.4 },
+      { root: [484, 230], tip: [496, 362], width: 24, stiff: 95, damp: 8, max: 4, gain: 0.3, idle: 0.5 },
+      { root: [426, 420], tip: [426, 458], width: 16, stiff: 60, damp: 3, max: 10, gain: 0.7, idle: 0.5, wind: 0.3 },
+      { root: [608, 397], tip: [609, 436], width: 16, stiff: 60, damp: 3, max: 10, gain: 0.7, idle: 0.5, wind: 0.3 },
+      { root: [616, 1030], tip: [626, 1168], width: 26, stiff: 34, damp: 3, max: 9, on: 'body', idle: 1.2 },
+      { root: [320, 1180], tip: [230, 1536], width: 110, stiff: 26, damp: 4.5, max: 9, on: 'body', idle: 1.6 },
+      { root: [650, 1180], tip: [740, 1536], width: 110, stiff: 24, damp: 4.5, max: 9, on: 'body', idle: 1.6 },
+    ],
+  } };
+  CHARS.sumian.art = { base: 'assets/sumian/', cx: 515, eyeY: 272, unit: 0.79, instead, rig: {
+    size: 1024,
+    face: { cx: 515, cy: 240, rx: 175, ry: 190 }, neck: [522, 440], waist: 900, eyes: [[458, 276, 37, 18, -0.08], [573, 269, 37, 18, -0.08]], mouth: [480, 330, 86, 58], seed: 2.2, motion: { speed: 0.85, yaw: 0.5, nod: 0.6, roll: 0.45, breath: 0.85 },
+    swing: [
+      { root: [405, 480], tip: [430, 1040], width: 62, stiff: 22, damp: 4, max: 9, gain: 0.7, on: 'body', idle: 0.8 },
+      { root: [622, 270], tip: [616, 408], width: 20, stiff: 60, damp: 4.5, max: 8, gain: 0.8, idle: 1 },
+      { root: [420, 300], tip: [428, 418], width: 14, stiff: 66, damp: 4.8, max: 6, gain: 0.7, idle: 0.8 },
+      { root: [528, 500], tip: [528, 636], width: 26, stiff: 50, damp: 5, max: 4, on: 'body', idle: 0.6 },
+      { root: [600, 500], tip: [600, 636], width: 26, stiff: 46, damp: 5, max: 4, on: 'body', idle: 0.6 },
+      { root: [270, 1130], tip: [180, 1536], width: 120, stiff: 24, damp: 5, max: 7, on: 'body', idle: 1.2 },
+      { root: [730, 1130], tip: [810, 1536], width: 120, stiff: 22, damp: 5, max: 7, on: 'body', idle: 1.2 },
+    ],
+  } };
 
   function blinkAt(t, seed) {
     // 每 4 秒左右眨一次眼，偶尔连眨两次
@@ -137,7 +173,12 @@
     c.translate(s * 42 + k * 15, 18);
     c.scale(s * (1 - s * k * 0.16), 1);
     const w = 26, up = 20 * open, lo = 12 * Math.min(1, open);
-    if (open < 0.14) {
+    if (E.eyes) { // 颜艺：蚊香眼、豆豆眼、><
+      c.strokeStyle = c.fillStyle = '#2a1719'; c.lineWidth = 3; c.lineCap = 'round'; c.beginPath();
+      if (E.eyes === 'dot') { c.ellipse(0, -1, 4.5, 6, 0, 0, TAU); c.fill(); }
+      else if (E.eyes === 'cross') { c.moveTo(-15 * 1, -13); c.lineTo(12, -1); c.lineTo(-15, 11); c.save(); c.scale(-1, 1); c.stroke(); c.restore(); }
+      else { for (let i = 0; i < 60; i++) { const a = i / 60 * TAU * 2.6 + look.x * 9, d = 1 + i / 60 * 17; c.lineTo(Math.cos(a) * d, Math.sin(a) * d - 2); } c.stroke(); }
+    } else if (open < 0.14) {
       const d = E.happy ? -11 : 9;
       c.strokeStyle = '#2a1719'; c.lineWidth = 3.4; c.lineCap = 'round';
       c.beginPath(); c.moveTo(-w + 3, 5); c.quadraticCurveTo(1, 5 + d, w, 3); c.stroke();
@@ -171,6 +212,7 @@
       c.beginPath(); c.moveTo(-3, lo * 1.12 + 1); c.quadraticCurveTo(w * 0.6, lo * 1.05, w - 1, 2); c.stroke();
       c.globalAlpha = 0.5;
       c.beginPath(); c.moveTo(-w * 0.7, -up * 0.75 - 4); c.quadraticCurveTo(w * 0.1, -up - 8, w * 0.9, -up * 0.5 - 4); c.stroke();
+      if (E.tear) { c.globalAlpha = 0.85; c.fillStyle = '#d6efff'; c.strokeStyle = '#8fb8d6'; c.lineWidth = 1.2; c.beginPath(); c.ellipse(w * 0.55, lo + 3, 7, 5.5, 0.3, 0, TAU); c.fill(); c.stroke(); }
     }
     c.restore();
     // 眉毛
@@ -194,7 +236,7 @@
       c.fillStyle = '#fff'; c.fillRect(-w * 0.7, top, w * 1.4, Math.min(5.5, h * 0.4)); c.restore(); c.stroke();
     };
     const curve = (w, a, b) => { c.beginPath(); c.moveTo(-w, a); c.quadraticCurveTo(0, b, w, a); c.stroke(); };
-    if (talk > 0.15 && E.mouth !== 'open') openMouth(11 + talk * 3, 4 + talk * 7, -2);
+    if (talk > 0.15 && !['open', 'wave', 'dot', 'cat'].includes(E.mouth)) openMouth(11 + talk * 3, 4 + talk * 7, -2);
     else switch (E.mouth) {
       case 'smile': curve(16, -3, 8); break;
       case 'open': openMouth(18, 7 + 6 * (0.6 + talk * 0.4), -4); break;
@@ -202,6 +244,10 @@
       case 'small': curve(8, 1, -2); break;
       case 'sad': curve(12, 3, -4); break;
       case 'oh': c.beginPath(); c.ellipse(0, 3, 6, 8, 0, 0, TAU); c.fillStyle = '#7c2f38'; c.fill(); c.stroke(); break;
+      case 'puff': curve(6, 2, -3); break;
+      case 'dot': c.beginPath(); c.ellipse(0, 2, 2.6, 2.6, 0, 0, TAU); c.fillStyle = '#7c2f38'; c.fill(); break;
+      case 'cat': c.beginPath(); c.moveTo(-15, -2); c.quadraticCurveTo(-8, 9, 0, 0); c.quadraticCurveTo(8, 9, 15, -2); c.stroke(); break;
+      case 'wave': c.beginPath(); c.moveTo(-17, 2); for (let i = 1; i <= 24; i++) c.lineTo(-17 + i * 34 / 24, 2 + Math.sin(i / 24 * TAU * 2) * 3.4); c.stroke(); break;
       case 'smirk': c.beginPath(); c.moveTo(-13, 2); c.quadraticCurveTo(2, 7, 16, -5); c.stroke(); break;
       default: curve(12, -1, 4);
     }
@@ -582,7 +628,7 @@
     const k = P.turn + Math.sin(t * 0.43 + seed) * 0.07, tilt = P.tilt + Math.sin(t * 0.61 + seed * 3) * 0.012;
     const sw = swayer(t + seed * 5, P.wind);
     const look = { x: E.lx + (P.lx || 0) + Math.sin(t * 0.37 + seed) * 0.12, y: E.ly + (P.ly || 0) };
-    const talk = P.talk ? Math.max(0, Math.sin(t * 13) * 0.5 + Math.sin(t * 8.3) * 0.5) : 0;
+    const talk = P.talk ? Math.max(0, Math.sin(t * 7.2) * 0.6 + Math.sin(t * 4.3 + 1) * 0.45) : 0;
     c.save(); c.lineJoin = 'round';
     const head = fn => { c.save(); c.translate(0, 110 - breath * 0.8); c.rotate(tilt); c.translate(0, -110); fn(); c.restore(); };
     head(() => hairBack(c, id, C, P, sw));

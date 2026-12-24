@@ -57,6 +57,8 @@
   const Voice = {
     play(src) { Voice.stop(); if (misses > 1) return; const a = voiceEl = new Audio(src); a.volume = vol.voice; a.onerror = () => { misses++; if (voiceEl === a) voiceEl = null; }; a.onplaying = () => { misses = 0; }; a.onended = () => { if (voiceEl === a) voiceEl = null; }; a.play().catch(() => { if (voiceEl === a) voiceEl = null; }); },
     stop() { if (voiceEl) { voiceEl.pause(); voiceEl = null; } }, busy: () => !!voiceEl,
+    // 当前音量 0 到 1，供口型使用；数据由 tools/voice-env.py 生成，每秒 20 个，没有时返回 null
+    level() { if (!voiceEl) return null; const e = (window.VOICE_ENV || {})[voiceEl.src.split('/').pop().replace(/\.\w+$/, '')]; return e ? (parseInt(e[Math.floor(voiceEl.currentTime * 20)] || '0', 36) || 0) / 35 : null; },
   };
   window.Sound = { Voice, init, play, setVol, se(id) { if (ac && ac.state === 'running' && SE[id]) SE[id](); }, SE_IDS: Object.keys(SE), BGM_IDS: Object.keys(TRACKS) };
 })();

@@ -3,7 +3,7 @@
 [hidden] { display: none !important; }
 html, body { margin: 0; height: 100%; background: #05070c; overflow: hidden; color: var(--ink); font-family: var(--sans); }
 #stage { position: absolute; left: 50%; top: 50%; width: 1280px; height: 720px; transform-origin: 0 0; overflow: hidden; user-select: none; -webkit-user-select: none; background: #05070c; }
-#view, #black { position: absolute; inset: 0; } #black { background: #05070c; opacity: 0; pointer-events: none; }
+#view, #black { position: absolute; inset: 0; width: 100%; height: 100%; } #black { background: #05070c; opacity: 0; pointer-events: none; }
 button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; } button:disabled { opacity: .35; cursor: default; }
 button:focus-visible, input:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
 section { position: absolute; inset: 0; }

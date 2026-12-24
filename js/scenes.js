@@ -1,14 +1,18 @@
-/* 背景与动态 CG。画布固定为 1280×720，t 是场景开始后的秒数。 */
+/* 背景与动态 CG。坐标固定按 1280×720 书写，实际像素按 Q 倍绘制；t 是场景开始后的秒数。
+ * 有图片素材（tools/pack-art.py 打包）时用图片，没有时用代码绘制。 */
 (function () {
   'use strict';
   const W = 1280, H = 720, TAU = Math.PI * 2, rr = Art.rr;
-  const cache = {};
+  let Q = 1, cache = {};
+  const canvas = (w, h) => { const cv = document.createElement('canvas'); cv.width = Math.round(w); cv.height = Math.round(h); return cv; };
   // 静态部分只画一次
   function still(key, fn) {
-    if (!cache[key]) { const cv = document.createElement('canvas'); cv.width = W; cv.height = H; fn(cv.getContext('2d')); cache[key] = cv; }
+    if (!cache[key]) { const cv = canvas(W * Q, H * Q), c = cv.getContext('2d'); c.scale(Q, Q); fn(c); cache[key] = cv; }
     return cache[key];
   }
-  const layerCv = document.createElement('canvas'); layerCv.width = W; layerCv.height = H;
+  let layerCv = canvas(W, H);
+  /** 按屏幕的真实像素绘制，避免放大后发糊 */
+  function setQuality(q) { Q = q; cache = {}; layerCv = canvas(W * Q, H * Q); if (window.Rig) Rig.resize(W, H, Q); }
   const rnd = seed => { let s = seed; return () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646; };
   const ease = x => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
   function vgrad(c, stops, y0 = 0, y1 = H) { const g = c.createLinearGradient(0, y0, 0, y1); stops.forEach(([p, k]) => g.addColorStop(p, k)); return g; }
@@ -69,41 +73,76 @@
   }
   function shelf(c, x, y, w, rows, seed) { const q = rnd(seed), pal = ['#8e4a3f', '#3f6160', '#b98b52', '#4b4a70', '#c9b79a', '#6b3f4d']; for (let r = 0; r < rows; r++) { const yy = y + r * 92; rect(c, x, yy + 76, w, 10, '#3a2620'); let xx = x + 6; while (xx < x + w - 18) { const bw = 9 + q() * 13, bh = 44 + q() * 28; rect(c, xx, yy + 76 - bh, bw, bh, pal[q() * pal.length | 0]); xx += bw + 2; } } }
 
-  /** 把角色画到独立图层，再叠加场景光，最后合成到画面 */
-  // 图片立绘：有打包好的图（assets/xu/pack.js）时用动作系统，只有 PNG 时整张轻微摆动，都没有时退回代码绘制
-  const spriteCache = {};
-  function sprite(id, expr) {
-    const A = Art.CHARS[id].art, pack = (window.ART_PACK || {})[id]; if (!A) return null;
-    const get = name => { const k = id + name; if (!spriteCache[k]) { const im = spriteCache[k] = new Image(); im.src = pack ? pack[name] || '' : A.base + name + '.png'; } const im = spriteCache[k]; return im.complete && im.naturalWidth ? im : null; };
-    if (pack) { let n = expr; while (n !== 'normal' && !pack[n]) n = A.instead[n] || 'normal'; return get(n); }
-    return get(A.files[expr] || 'normal') || get(A.instead[expr] || 'normal') || get('normal');
+  // ---------- 图片素材 ----------
+  const pack = group => (window.ART_PACK || {})[group], images = {};
+  function picture(group, name) {
+    const P = pack(group), key = group + '/' + name; if (!P || !P[name]) return null;
+    if (!images[key]) { images[key] = new Image(); images[key].src = P[name]; }
+    return images[key].complete && images[key].naturalWidth ? images[key] : null;
   }
-  // 打包的立绘在启动时全部载入，避免第一次换表情时闪出代码绘制的人物
+  // 启动时建好全部图片，先解码常用的几张；其余由 warm 在用到之前解码，避免换表情时卡顿
+  const decode = key => images[key] && images[key].decode().catch(() => console.warn(`图片 ${key} 无法载入`));
   function preload() {
-    const jobs = []; for (const id in window.ART_PACK || {}) for (const n in window.ART_PACK[id]) { const im = spriteCache[id + n] = new Image(); im.src = window.ART_PACK[id][n]; jobs.push(im.decode().catch(() => console.warn(`立绘 ${id}/${n} 无法载入`))); }
-    return Promise.all(jobs);
+    const keys = []; for (const g in window.ART_PACK || {}) for (const n in window.ART_PACK[g]) { const key = g + '/' + n; images[key] = new Image(); images[key].src = window.ART_PACK[g][n]; if (['normal', 'smile', 'closed', 'talk1', 'talk2', 'bookshop', 'street'].includes(n)) keys.push(key); }
+    return Promise.all(keys.map(decode));
   }
-  function strips(l, im, x, y, w, h, t) {
+  function warm(keys) { for (const k of keys) decode(k); }
+  // 某个表情没有画时，用最接近的一张代替
+  function face(id, expr) { const P = pack(id), A = Art.CHARS[id].art; if (!P || !A) return null; let n = expr || 'normal'; while (n !== 'normal' && !P[n]) n = A.instead[n] || 'normal'; return picture(id, n); }
+
+  // 换表情时的小动作：受惊跳一下、害羞缩一下、生气抖一抖
+  const moods = {};
+  function mood(id, expr, t) { const m = moods[id] = moods[id] || { expr, at: -9 }; if (m.expr !== expr || t < m.at) { m.expr = expr; m.at = t; } return t - m.at; }
+  function act(expr, u, t) {
+    const hop = (h, d, n = 1) => (u < d * n ? -Math.abs(Math.sin(u / d * Math.PI)) * h * (1 - u / (d * n) * 0.55) : 0), shake = (a, d) => (u < d ? Math.sin(u * 36) * a * (1 - u / d) : 0), settle = ease(u / 0.35);
+    switch (expr) {
+      case 'surprise': return [0, hop(20, 0.32)]; case 'laugh': return [0, hop(9, 0.27, 3)]; case 'pout': return [shake(7, 0.5), 0]; case 'dot': return [0, hop(7, 0.18)];
+      case 'panic': return [Math.sin(t * 27) * 1.5, hop(7, 0.2, 3)]; case 'dizzy': return [Math.sin(t * 2.6) * 9, Math.abs(Math.sin(t * 2.6)) * 5]; case 'bliss': return [Math.sin(t * 3) * 4, -Math.abs(Math.sin(t * 3)) * 4];
+      case 'shy': return [0, settle * 9]; case 'sad': case 'teary': return [0, settle * 11]; case 'proud': return [0, -settle * 7]; default: return [0, 0];
+    }
+  }
+  // 漫画符号：汗滴、生气、省略号、闪光……跟着表情弹出来
+  function star4(c, x, y, r, a = 0) { c.beginPath(); for (let i = 0; i < 8; i++) { const k = a + i * TAU / 8, d = i % 2 ? r * 0.28 : r; c.lineTo(x + Math.cos(k) * d, y + Math.sin(k) * d); } c.closePath(); c.fill(); c.stroke(); }
+  function drop(c, x, y, r) { c.beginPath(); c.moveTo(x, y - r * 1.7); c.bezierCurveTo(x + r * 0.5, y - r * 0.6, x + r, y - r * 0.2, x + r, y + r * 0.25); c.arc(x, y + r * 0.25, r, 0, Math.PI); c.bezierCurveTo(x - r, y - r * 0.2, x - r * 0.5, y - r * 0.6, x, y - r * 1.7); c.fill(); c.stroke(); }
+  function mark(c, expr, u, x, y, s, t) {
+    const lasting = expr === 'dizzy' || expr === 'bliss' || expr === 'panic', a = Math.min(1, u / 0.12) * (lasting ? 1 : 1 - ease((u - 1.7) / 0.4)); if (a <= 0) return;
+    const pop = u < 0.28 ? 1 + Math.sin(u / 0.28 * Math.PI) * 0.35 : 1; c.save(); c.globalAlpha *= a; c.translate(x, y); c.scale(s * pop, s * pop); c.lineCap = c.lineJoin = 'round'; c.lineWidth = 2.5; c.strokeStyle = '#fff';
+    switch (expr) {
+      case 'pout': c.translate(128, -108); for (const [k, col] of [[13, '#fff'], [7, '#e2516a']]) { c.strokeStyle = col; c.lineWidth = k; for (let i = 0; i < 4; i++) { c.save(); c.rotate(i * TAU / 4); c.beginPath(); c.moveTo(7, 25); c.quadraticCurveTo(9, 9, 25, 7); c.stroke(); c.restore(); } } break;
+      case 'jito': c.fillStyle = '#a9d6f5'; c.strokeStyle = '#5b8fb8'; drop(c, 122, -78 + Math.min(1, u / 1.4) * 34, 12); break;
+      case 'panic': c.fillStyle = '#bfe3fb'; c.strokeStyle = '#5b8fb8'; for (let i = 0; i < 5; i++) { const k = (t * 1.5 + i * 0.2) % 1, g = -2.5 + i * 0.47; c.save(); c.globalAlpha *= 1 - k; c.translate(Math.cos(g) * (120 + k * 60), -20 + Math.sin(g) * (120 + k * 50)); c.rotate(g + Math.PI / 2); drop(c, 0, 0, 8); c.restore(); } break;
+      case 'dizzy': c.fillStyle = '#ffd866'; c.strokeStyle = '#b98524'; for (let i = 0; i < 4; i++) { const k = t * 2.4 + i * TAU / 4; star4(c, Math.cos(k) * 104, -158 + Math.sin(k) * 24, 15 + Math.sin(k) * 4, t); } break;
+      case 'bliss': for (let i = 0; i < 5; i++) { const k = (t * 0.45 + i / 5) % 1, X = (i % 2 ? 1 : -1) * (112 + (i * 37) % 44); c.save(); c.globalAlpha *= Math.sin(k * Math.PI); c.translate(X + Math.sin(t + i) * 8, 40 - k * 170); c.rotate(t * 0.6 + i); c.fillStyle = i % 2 ? '#ffc4d4' : '#fff0b8'; c.strokeStyle = '#fff'; for (let p = 0; p < 5; p++) { c.rotate(TAU / 5); c.beginPath(); c.ellipse(0, -8, 5.5, 8, 0, 0, TAU); c.fill(); c.stroke(); } c.fillStyle = '#ffd866'; c.beginPath(); c.arc(0, 0, 4.5, 0, TAU); c.fill(); c.restore(); } break;
+      case 'proud': c.fillStyle = '#ffe58a'; c.strokeStyle = '#d29c33'; star4(c, 118, -112, 24 * (0.8 + Math.abs(Math.sin(t * 4)) * 0.3), 0); star4(c, 150, -76, 12, 0); break;
+      case 'surprise': c.strokeStyle = '#fff'; c.lineWidth = 11; for (const [x0, y0, x1, y1] of [[104, -112, 124, -148], [126, -92, 160, -114], [136, -64, 174, -70]]) { c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke(); } c.strokeStyle = '#f2a33a'; c.lineWidth = 6; for (const [x0, y0, x1, y1] of [[104, -112, 124, -148], [126, -92, 160, -114], [136, -64, 174, -70]]) { c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke(); } break;
+      case 'dot': rr(c, 92, -150, 86, 42, 18); c.fillStyle = 'rgba(255,255,255,.94)'; c.fill(); c.fillStyle = '#5d6378'; for (let i = 0; i < 3; i++) if (u > 0.2 + i * 0.22) { c.beginPath(); c.arc(114 + i * 21, -129, 5, 0, TAU); c.fill(); } break;
+      case 'shy': c.fillStyle = 'rgba(255,255,255,.9)'; c.strokeStyle = '#f0b6be'; for (const k of [-1, 1]) { const v = Math.min(1, u / 1.2); c.save(); c.globalAlpha *= 1 - v * 0.7; c.translate(k * (100 + v * 22), -104 - v * 26); for (const [a, b, d] of [[0, 0, 13], [13, 5, 10], [-12, 6, 9]]) { c.beginPath(); c.arc(a, b, d, 0, TAU); c.fill(); } c.restore(); } break;
+      case 'laugh': c.fillStyle = '#ffcf5c'; c.strokeStyle = '#fff'; star4(c, 126, -100, 13, t); star4(c, -122, -78, 10, -t); break;
+    }
+    c.restore();
+  }
+
+  /** 把角色画到独立图层，再叠加场景光，最后合成到画面 */
+  function strips(l, im, x, y, w, h, t) { // 不支持 WebGL 时整张轻微摆动
     const n = 90, sh = im.naturalHeight / n, breath = Math.sin(t * 1.5) * 0.0035;
     for (let i = 0; i < n; i++) { const k = 1 - i / n, dx = Math.sin(t * 0.7 + k * 1.3) * 2.6 * k * k; l.drawImage(im, 0, i * sh, im.naturalWidth, sh, x + dx, y + i * h / n - breath * h * k, w, h / n + 1); }
   }
+  const voiced = P => (P.talk && window.Sound && Sound.Voice.level ? { ...P, mouth: Sound.Voice.level() } : P);
   function portrait(l, id, P, t, x, y, s) {
-    const A = Art.CHARS[id].art, face = sprite(id, P.expr); if (!face) return false;
+    const A = Art.CHARS[id].art, im = face(id, P.expr); if (!im) return false;
     const u = A.unit * s, place = { x: x - A.cx * u, y: y + 18 * s - A.eyeY * u, u };
-    if ((window.ART_PACK || {})[id] && window.Rig) {
-      const shut = sprite(id, 'closed'), half = sprite(id, 'talk1'), open = sprite(id, 'talk2'); if (!shut || !half || !open) return false;
-      const out = Rig.render(id, A.rig, { face, shut, half, open }, P, t, place, [W, H]); if (out) { l.drawImage(out, 0, 0); return true; }
-    }
-    strips(l, face, place.x, place.y, face.naturalWidth * u, face.naturalHeight * u, t); return true;
+    const out = window.Rig && Rig.render(id, A.rig, { face: im, shut: face(id, 'closed') || im, half: face(id, 'talk1') || im, open: face(id, 'talk2') || im }, voiced(P), t, place);
+    if (out) l.drawImage(out, 0, 0, W, H); else { const w = (A.rig.size || im.naturalWidth) * u; strips(l, im, place.x, place.y, w, w * im.naturalHeight / im.naturalWidth, t); } return true;
   }
-  function person(c, id, P, t, x, y, s, light) {
-    const l = layerCv.getContext('2d');
-    l.setTransform(1, 0, 0, 1, 0, 0); l.globalCompositeOperation = 'source-over'; l.globalAlpha = 1; l.clearRect(0, 0, W, H);
-    if (!(Art.CHARS[id].art && portrait(l, id, P, t, x, y, s))) { l.save(); l.translate(x, y); l.scale(s, s); Art.draw(l, id, P, t); l.restore(); }
+  function person(c, id, P, t, x, y, s, light, marks) {
+    const l = layerCv.getContext('2d'), u = mood(id, P.expr, t), [ax, ay] = act(P.expr, u, t);
+    l.setTransform(Q, 0, 0, Q, 0, 0); l.globalCompositeOperation = 'source-over'; l.globalAlpha = 1; l.clearRect(0, 0, W, H);
+    if (!(Art.CHARS[id].art && portrait(l, id, P, t, x + ax * s, y + ay * s, s))) { l.save(); l.translate(x + ax * s, y + ay * s); l.scale(s, s); Art.draw(l, id, P, t); l.restore(); }
     // 全身由上到下渐暗，让人物有体积感
     l.globalCompositeOperation = 'source-atop'; l.fillStyle = vgrad(l, [[0, 'rgba(24,20,48,0)'], [1, 'rgba(24,20,48,.3)']], y + 150 * s, y + 620 * s); l.fillRect(0, 0, W, H); l.globalCompositeOperation = 'source-over';
     if (light) { l.globalCompositeOperation = 'source-atop'; light(l); l.globalCompositeOperation = 'source-over'; l.globalAlpha = 1; }
-    c.drawImage(layerCv, 0, 0);
+    c.drawImage(layerCv, 0, 0, W, H);
+    if (marks) mark(c, P.expr, u, x + ax * s, y + ay * s, s, t);
   }
   // 白天的海景窗：灰蓝色的雨天
   function dayWindow(c, x, y, w, h) {
@@ -129,14 +168,14 @@
         rect(c, 0, 0, W, H, vgrad(c, [[0, '#0b1326'], [0.55, '#27426a'], [1, '#17233c']]));
         hills(c, 372, '#14213b', 5, 90);
         const q = rnd(31); for (let i = 0; i < 46; i++) rect(c, q() * W, 326 + q() * 44, 4, 4, q() > 0.5 ? '#ffd58a' : '#88b8dc');
-      }), 0, 0);
+      }), 0, 0, W, H);
       sea(c, t, 384, ['#1d3557', '#182c4b', '#13233e'], 7, 560);
       ferry(c, 900, 452 + Math.sin(t * 0.9) * 5, 0.95, false);
       c.drawImage(still('harbor2', c => {
         rect(c, 0, 560, W, 160, vgrad(c, [[0, '#2b3548'], [1, '#121826']], 560, 720)); rect(c, 0, 554, W, 10, '#465672');
         for (const x of [120, 520, 1130]) { rect(c, x, 528, 26, 40, '#10151f'); rect(c, x - 6, 522, 38, 12, '#1d2636'); }
         rect(c, 268, 150, 9, 420, '#0e141f'); rect(c, 268, 150, 84, 7, '#0e141f'); rect(c, 326, 155, 34, 11, '#ffe6ae');
-      }), 0, 0);
+      }), 0, 0, W, H);
       const f = 0.72 + Math.sin(t * 7) * 0.03 + (Math.sin(t * 1.7) > 0.985 ? -0.4 : 0);
       glow(c, 343, 172, 300, 'rgba(255,205,125,.75)', f); glow(c, 343, 610, 210, 'rgba(255,190,110,.35)', f);
       rain(c, t);
@@ -147,7 +186,7 @@
         for (let y = 0; y < 9; y++) for (let x = 0; x < 6; x++) { c.fillStyle = (x + y) % 2 ? '#3b3038' : '#352b33'; c.fillRect(x * 66, y * 62, 63, 59); }
         nightTown(c, 470, 90, 480, 300); windowFrame(c, 470, 90, 480, 300, '#241c20', 3); shelf(c, 1010, 60, 240, 4, 12);
         rect(c, 0, 560, W, 160, vgrad(c, [[0, '#6d4a37'], [1, '#33211c']], 560, 720)); rect(c, 0, 556, W, 8, '#94694b');
-      }), 0, 0);
+      }), 0, 0, W, H);
       rain(c, t, 90, 0.1, 0.3, k => k.rect(477, 97, 466, 286)); glassDrops(c, t, 477, 97, 466, 286);
       onAir(c, 120, 66, t); glow(c, 1130, 60, 420, 'rgba(255,180,105,.4)', 0.8);
     } },
@@ -158,7 +197,7 @@
         dayWindow(c, 470, 90, 480, 300); windowFrame(c, 470, 90, 480, 300, '#e6dccf', 3); shelf(c, 1010, 60, 240, 4, 12);
         rect(c, 0, 560, W, 160, vgrad(c, [[0, '#a87855'], [1, '#6b4a38']], 560, 720)); rect(c, 0, 556, W, 8, '#d19f73');
         c.fillStyle = '#4a3034'; rr(c, 120, 66, 178, 58, 9); c.fill(); c.fillStyle = '#6e3b3c'; rr(c, 127, 73, 164, 44, 6); c.fill(); c.fillStyle = '#a57f78'; c.font = 'bold 27px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('ON AIR', 209, 97);
-      }), 0, 0);
+      }), 0, 0, W, H);
       rain(c, t, 110, 0.35, 0.4, k => k.rect(477, 97, 466, 286)); glassDrops(c, t, 477, 97, 466, 286); glow(c, 710, 240, 620, 'rgba(210,228,240,.2)');
     } },
     lounge: { name: '电台休息室·停电', light: tint('#3a1f1a', 0.28), draw(c, t) {
@@ -167,7 +206,7 @@
         rect(c, 110, 70, 420, 330, 'rgba(8,10,22,.35)'); windowFrame(c, 110, 70, 420, 330, '#120e14', 2); shelf(c, 900, 90, 300, 4, 40);
         c.fillStyle = '#33272c'; rr(c, 330, 440, 660, 170, 34); c.fill(); c.fillStyle = '#43333a'; rr(c, 300, 520, 720, 120, 30); c.fill();
         rect(c, 0, 640, W, 80, '#140f14');
-      }), 0, 0);
+      }), 0, 0, W, H);
       rain(c, t, 80, 0.12, 0.25, k => k.rect(117, 77, 406, 316)); glassDrops(c, t, 117, 77, 406, 316);
       const f = flicker(t); candle(c, 180, 640, t, 1); glow(c, 180, 560, 620, 'rgba(255,150,70,.6)', f);
     } },
@@ -205,7 +244,7 @@
         snowTown(c, 452, 90, 376, 330); windowFrame(c, 452, 90, 376, 330, '#5b3f39', 2); rect(c, 434, 420, 412, 16, '#7a5749');
         rect(c, 0, 590, W, 130, vgrad(c, [[0, '#96705b'], [1, '#54393a']], 590, 720)); rect(c, 0, 584, W, 8, '#c0967a');
         for (let i = 0; i < 4; i++) rect(c, 512 - i * 3, 566 - i * 15, 104 + i * 5, 14, ['#6e8796', '#b0776c', '#cbb58c', '#83728f'][i]);
-      }), 0, 0);
+      }), 0, 0, W, H);
       snow(c, t, 90, 0.8, k => k.rect(459, 97, 362, 316)); lamp(c, 700, 584, 1.05); glow(c, 190, 60, 420, 'rgba(255,200,130,.28)'); glow(c, 1080, 60, 420, 'rgba(255,200,130,.28)');
     } },
     street: { name: '雪夜街角', light: tint('#5a5a92', 0.14), draw(c, t) {
@@ -215,7 +254,7 @@
         c.fillStyle = '#37304a'; rr(c, 72, 226, 330, 48, 8); c.fill(); c.fillStyle = '#ffe6b3'; c.font = '30px serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('夜 航 书 店', 237, 251);
         rect(c, 0, 560, W, 160, vgrad(c, [[0, '#d5d6ec'], [1, '#8f91b8']], 560, 720)); c.strokeStyle = '#7f82a8'; c.lineWidth = 5; for (const y of [628, 664]) { c.beginPath(); c.moveTo(0, y); c.lineTo(W, y - 14); c.stroke(); }
         rect(c, 1030, 170, 10, 400, '#2d2a42'); c.fillStyle = '#fff0c4'; rr(c, 1012, 128, 46, 50, 10); c.fill(); rect(c, 1006, 120, 58, 10, '#f6f5fb');
-      }), 0, 0);
+      }), 0, 0, W, H);
       glow(c, 1035, 152, 360, 'rgba(255,224,165,.6)', 0.9); glow(c, 165, 420, 420, 'rgba(255,210,140,.4)'); glow(c, 1035, 600, 260, 'rgba(255,224,165,.3)'); snow(c, t, 200);
     } },
     tram: { name: '末班电车', light: tint('#ffe3c0', 0.06), draw(c, t) { tram(c, t); } },
@@ -226,7 +265,7 @@
         rect(c, 850, 250, 320, 320, '#33363f'); rect(c, 830, 540, 360, 40, '#23252d'); c.fillStyle = '#454954'; rr(c, 870, 200, 280, 90, 18); c.fill(); c.strokeStyle = '#8f7a4c'; c.lineWidth = 6; c.stroke();
         c.strokeStyle = '#6b6470'; c.lineWidth = 2; c.beginPath(); c.moveTo(0, 70); c.quadraticCurveTo(640, 118, W, 64); c.stroke();
         rect(c, 0, 590, W, 130, vgrad(c, [[0, '#6e5547'], [1, '#3b2c2b']], 590, 720));
-      }), 0, 0);
+      }), 0, 0, W, H);
       for (let i = 0; i < 9; i++) { c.save(); c.translate(90 + i * 138, 84 + Math.sin(i / 8 * Math.PI) * 16); c.rotate(Math.sin(t * 0.8 + i) * 0.035); rect(c, -34, 0, 68, 88, '#f7f1e6'); rect(c, -4, -6, 8, 14, '#a57c58'); c.fillStyle = 'rgba(120,110,130,.4)'; for (let j = 0; j < 4; j++) { c.beginPath(); c.ellipse(-8 + (j % 2) * 16, 20 + j * 16, 4, 7, 0.2, 0, TAU); c.fill(); } c.restore(); }
       wheel(c, 1192, 380, 104, t * 0.5); glow(c, 640, 40, 640, 'rgba(255,208,140,.42)');
     } },
@@ -237,7 +276,7 @@
         rect(c, 0, 0, W, H, vgrad(c, [[0, '#e6e2ea'], [1, '#f8f4f1']])); rect(c, 0, 560, W, 160, vgrad(c, [[0, '#cfc4c0'], [1, '#a99b9b']], 560, 720)); rect(c, 0, 554, W, 7, '#b9adb0');
         const q = rnd(8), pal = ['#8aa4b8', '#d9a59a', '#b7a7c9', '#cdbf8d', '#93b3a2']; for (const [x, w, h] of [[70, 200, 250], [310, 140, 180], [1010, 200, 250]]) { rect(c, x, 150, w, h, '#fff'); c.strokeStyle = '#8f8590'; c.lineWidth = 5; c.strokeRect(x, 150, w, h); for (let i = 0; i < 9; i++) { c.globalAlpha = 0.6; c.fillStyle = pal[q() * 5 | 0]; c.beginPath(); c.ellipse(x + 30 + q() * (w - 60), 180 + q() * (h - 60), 14 + q() * 26, 10 + q() * 20, q() * 3, 0, TAU); c.fill(); } c.globalAlpha = 1; }
         rect(c, 480, 470, 230, 150, '#fdfbfa'); rect(c, 468, 458, 254, 14, '#ddd3d4'); c.fillStyle = '#fffdf8'; c.strokeStyle = '#8d7f86'; c.lineWidth = 2; for (const s of [-1, 1]) { c.beginPath(); c.moveTo(595, 456); c.quadraticCurveTo(595 + s * 44, 430, 595 + s * 92, 442); c.lineTo(595 + s * 84, 398); c.quadraticCurveTo(595 + s * 42, 386, 595, 410); c.closePath(); c.fill(); c.stroke(); }
-      }), 0, 0);
+      }), 0, 0, W, H);
       c.save(); c.globalAlpha = 0.35 + Math.sin(t * 0.4) * 0.06; c.fillStyle = '#fff6da'; for (const x of [180, 560, 940]) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x + 110, 0); c.lineTo(x + 330, H); c.lineTo(x + 120, H); c.fill(); } c.restore(); motes(c, t, 640, 360);
     } },
   });
@@ -248,9 +287,10 @@
         rect(c, 40, 120, 380, 8, '#c9c2d6'); const q = rnd(19), pal = ['#e9e6f2', '#2f4170', '#c9858f', '#e4c477', '#7fa3b5', '#8f7bb0', '#f1ede4']; for (let i = 0; i < 9; i++) { const x = 52 + i * 41, h = 190 + q() * 110; c.fillStyle = pal[i % 7]; c.beginPath(); c.moveTo(x, 128); c.lineTo(x + 38, 128); c.quadraticCurveTo(x + 46, 128 + h * 0.6, x + 40, 128 + h); c.lineTo(x - 3, 128 + h); c.quadraticCurveTo(x - 6, 128 + h * 0.6, x, 128); c.fill(); }
         for (let i = 0; i < 7; i++) { c.save(); c.translate(900 + (i % 4) * 84, 130 + (i / 4 | 0) * 130); c.rotate((q() - 0.5) * 0.16); rect(c, 0, 0, 70, 104, '#f5f1e8'); c.strokeStyle = '#7a86a8'; c.lineWidth = 2; c.beginPath(); c.arc(35, 24, 9, 0, TAU); c.moveTo(35, 34); c.lineTo(18, 88); c.lineTo(52, 88); c.closePath(); c.stroke(); c.restore(); }
         rect(c, 0, 580, W, 140, vgrad(c, [[0, '#a78468'], [1, '#5d4748']], 580, 720)); rect(c, 0, 572, W, 9, '#d3ab86'); c.fillStyle = '#e8e5ee'; rr(c, 930, 500, 210, 74, 14); c.fill(); rr(c, 1080, 440, 50, 90, 10); c.fill(); rr(c, 940, 440, 160, 34, 14); c.fill(); rect(c, 954, 470, 10, 60, '#8f93a8'); c.fillStyle = '#c0c3d4'; c.beginPath(); c.arc(1148, 470, 24, 0, TAU); c.fill();
-      }), 0, 0);
+      }), 0, 0, W, H);
       snow(c, t, 70, 0.8, k => k.rect(507, 97, 286, 286)); fairy(c, t);
     } },
+    shrine: { name: '元旦的神社', light: tint('#eaf2ff', 0.06), draw(c, t) { BG.street.draw(c, t); } },
     kotatsu: { name: '下宿的茶之间', light: tint('#ffd3a0', 0.08), draw(c, t) { BG.bookshop.draw(c, t); } },
     cafe: { name: '喫茶「白昼」·夜', light: tint('#ffc890', 0.1), draw(c, t) { cafe(c, t, false); } },
     cafe_day: { name: '喫茶「白昼」·早晨', light: tint('#fff4e4', 0.05), draw(c, t) { cafe(c, t, true); } },
@@ -261,7 +301,7 @@
         for (const x of [0, 1100]) { c.fillStyle = '#6a2f4c'; c.fillRect(x, 0, 180, 580); c.fillStyle = 'rgba(0,0,0,.22)'; for (let i = 0; i < 5; i++) c.fillRect(x + i * 38, 0, 16, 580); } rect(c, 0, 0, W, 54, '#55243d');
         rect(c, 0, 560, W, 90, vgrad(c, [[0, '#7d6b8f'], [1, '#463b62']], 560, 650)); rect(c, 0, 650, W, 70, '#120f24');
         for (let i = 0; i < 26; i++) { c.fillStyle = '#0a0818'; c.beginPath(); c.arc(i * 52 + 8, 704 - (i * 37) % 14, 27, 0, TAU); c.fill(); }
-      }), 0, 0);
+      }), 0, 0, W, H);
       c.save(); c.globalCompositeOperation = 'lighter'; for (let i = 0; i < 4; i++) { const x = 240 + i * 266, e = 640 + Math.sin(t * 0.6 + i * 1.4) * 150; const g = c.createLinearGradient(x, 40, e, 600); g.addColorStop(0, i % 2 ? 'rgba(255,215,170,.34)' : 'rgba(170,190,255,.34)'); g.addColorStop(1, 'rgba(120,130,255,0)'); c.fillStyle = g; c.beginPath(); c.moveTo(x - 10, 40); c.lineTo(x + 10, 40); c.lineTo(e + 130, 610); c.lineTo(e - 130, 610); c.fill(); } c.restore();
     } },
   });
@@ -272,7 +312,7 @@
       snowTown(c, 90, 80, 470, 310, day); windowFrame(c, 90, 80, 470, 310, day ? '#fffaf2' : '#8d7466', 3); c.save(); c.translate(325, 130); c.fillStyle = day ? '#5b4a44' : '#ffe2ad'; c.font = '34px serif'; c.textAlign = 'center'; c.fillText('白  昼', 0, 0); c.restore();
       for (const y of [150, 250, 350]) { rect(c, 760, y, 440, 12, day ? '#8f6f58' : '#7a5a48'); for (let i = 0; i < 10; i++) { const x = 780 + i * 42; c.fillStyle = i % 3 === 1 ? '#a9c0c9' : '#f6f2ec'; if (y === 250) { rr(c, x, y - 52, 26, 52, 5); c.fill(); c.fillStyle = '#6b4636'; c.fillRect(x + 3, y - 36, 20, 33); } else { c.beginPath(); c.moveTo(x, y - 26); c.lineTo(x + 28, y - 26); c.quadraticCurveTo(x + 26, y, x + 14, y); c.quadraticCurveTo(x + 2, y, x, y - 26); c.fill(); } } }
       rect(c, 0, 590, W, 130, vgrad(c, day ? [[0, '#c69a76'], [1, '#8b6650']] : [[0, '#94694d'], [1, '#4c332c']], 590, 720)); rect(c, 0, 583, W, 9, day ? '#ecc9a4' : '#c5936c');
-    }), 0, 0);
+    }), 0, 0, W, H);
     if (!day) snow(c, t, 80, 0.8, k => k.rect(97, 87, 456, 296));
     for (const x of [430, 850]) { rect(c, x - 1.5, 0, 3, 60, '#4a3a38'); c.fillStyle = day ? '#e9dccb' : '#ffe6b8'; c.beginPath(); c.moveTo(x - 16, 58); c.lineTo(x + 16, 58); c.lineTo(x + 42, 100); c.lineTo(x - 42, 100); c.fill(); if (!day) glow(c, x, 110, 360, 'rgba(255,205,135,.5)', flicker(t)); } if (day) motes(c, t, 500, 330);
   }
@@ -291,7 +331,7 @@
       c.strokeStyle = '#d8cbbb'; c.lineWidth = 16; for (const x of [40, 460, 880]) c.strokeRect(x, 110, 360, 300);
       rect(c, 0, 0, W, 60, '#b9aa9c'); rect(c, 0, 58, W, 6, '#7a6a62'); c.fillStyle = '#fff3d6'; rr(c, 260, 18, 300, 20, 10); c.fill(); rr(c, 720, 18, 300, 20, 10); c.fill();
       rect(c, 0, 470, W, 250, vgrad(c, [[0, '#6f8a78'], [1, '#3f5550']], 470, 720)); rect(c, 0, 462, W, 12, '#8ea794'); c.strokeStyle = 'rgba(30,48,42,.35)'; c.lineWidth = 3; for (let x = 0; x < W; x += 160) { c.beginPath(); c.moveTo(x, 474); c.lineTo(x, H); c.stroke(); }
-    }), 0, 0);
+    }), 0, 0, W, H);
     glow(c, 410, 28, 420, 'rgba(255,232,190,.4)'); glow(c, 870, 28, 420, 'rgba(255,232,190,.4)');
     for (let i = 0; i < 7; i++) { c.save(); c.translate(90 + i * 184, 62); c.rotate(Math.sin(t * 1.5 + i * 0.4) * 0.1); rect(c, -3, 0, 6, 52, '#e6dccf'); c.strokeStyle = '#efe7da'; c.lineWidth = 6; c.beginPath(); c.arc(0, 70, 18, 0, TAU); c.stroke(); c.restore(); }
   }
@@ -300,7 +340,7 @@
       rect(c, 0, 0, W, H, vgrad(c, day ? [[0, '#d9cfd8'], [1, '#f0e2da']] : [[0, '#40344a'], [1, '#745763']])); snowTown(c, 150, 80, 420, 340, day); windowFrame(c, 150, 80, 420, 340, day ? '#fbf5ee' : '#58444e', 2);
       c.fillStyle = day ? 'rgba(255,255,255,.75)' : 'rgba(150,120,150,.55)'; for (const [x, w] of [[104, 62], [554, 62]]) { c.beginPath(); c.moveTo(x, 58); c.lineTo(x + w, 58); c.quadraticCurveTo(x + w - 14, 260, x + w + 6, 470); c.lineTo(x - 6, 470); c.closePath(); c.fill(); }
       shelf(c, 930, 70, 300, 4, 33); c.fillStyle = day ? '#bda9b8' : '#5c4658'; rr(c, 700, 430, 520, 190, 34); c.fill(); c.fillStyle = day ? '#cdbbc8' : '#6d5367'; rr(c, 676, 510, 566, 110, 30); c.fill(); rect(c, 0, 612, W, 108, day ? '#cbb09f' : '#4d383c'); c.fillStyle = day ? '#efe3da' : '#8a6d74'; c.beginPath(); c.ellipse(560, 672, 430, 38, 0, 0, TAU); c.fill();
-    }), 0, 0);
+    }), 0, 0, W, H);
     if (!day) snow(c, t, 90, 0.8, k => k.rect(157, 87, 406, 326)); if (day) { glow(c, 340, 230, 620, 'rgba(255,232,196,.16)'); motes(c, t, 640, 360); } else { lamp(c, 850, 500, 1.25); glow(c, 850, 400, 640, 'rgba(255,186,120,.3)', flicker(t)); }
   }
   function flicker(t) { return 0.82 + Math.sin(t * 9) * 0.05 + Math.sin(t * 13.7) * 0.05 + Math.sin(t * 2.3) * 0.05; }
@@ -332,13 +372,13 @@
       rect(c, 0, 0, W, 62, '#121924'); rect(c, 0, 62, W, 7, '#2c3a4c'); for (const x of [0, 418, 836, 1254]) rect(c, x, 60, 26, 440, '#161f2c');
       rect(c, 0, 496, W, 224, vgrad(c, [[0, '#2f3d50'], [1, '#0f151f']], 496, 720)); rect(c, 0, 490, W, 9, '#51647c');
       for (const [x, k] of [[120, 44], [240, 34], [1040, 34], [1160, 44]]) { c.fillStyle = '#0a0f17'; c.beginPath(); c.arc(x, 570, k, 0, TAU); c.fill(); c.strokeStyle = '#a58b55'; c.lineWidth = 4; c.stroke(); }
-    }), 0, 0);
+    }), 0, 0, W, H);
     for (const [x, k, p] of [[120, 36, 0], [240, 27, 1], [1040, 27, 2], [1160, 36, 3]]) { const u = -2.2 + Math.sin(t * 0.8 + p) * 0.35 + p * 0.5; c.strokeStyle = '#8ff0c9'; c.lineWidth = 3; c.beginPath(); c.moveTo(x, 570); c.lineTo(x + Math.cos(u) * k, 570 + Math.sin(u) * k); c.stroke(); glow(c, x, 570, k * 2.2, 'rgba(90,230,190,.35)'); }
   }
   function dawnSky(c, t) {
     c.drawImage(still('dawn', c => {
       rect(c, 0, 0, W, H, vgrad(c, [[0, '#4d6ea0'], [0.28, '#a78fae'], [0.46, '#f3a98a'], [0.56, '#ffdca2']]));
-    }), 0, 0);
+    }), 0, 0, W, H);
     glow(c, 420, 384, 430, 'rgba(255,205,130,.5)', 0.85 + Math.sin(t * 0.5) * 0.05); c.fillStyle = '#fff4cf'; c.beginPath(); c.arc(420, 380, 44, 0, TAU); c.fill();
     for (let i = 0; i < 9; i++) { const x = ((i * 211 + t * (5 + i % 3 * 3)) % (W + 400)) - 200, y = 90 + (i * 67) % 200; c.fillStyle = i % 2 ? 'rgba(255,214,190,.4)' : 'rgba(255,238,222,.32)'; for (const [dx, dy, w, h] of [[0, 0, 120, 13], [46, -11, 74, 14], [-52, 8, 80, 9]]) { c.beginPath(); c.ellipse(x + dx, y + dy, w, h, 0, 0, TAU); c.fill(); } }
     sea(c, t, 398, ['#d99a86', '#a9808f', '#75708f', '#4e5c80'], 7);
@@ -346,7 +386,7 @@
     gulls(c, t);
   }
   function gulls(c, t) { c.strokeStyle = '#fdf5ee'; c.lineWidth = 3; c.lineCap = 'round'; for (let i = 0; i < 5; i++) { const x = ((i * 290 + t * (34 + i * 6)) % 1500) - 100, y = 150 + i * 34 + Math.sin(t * 0.8 + i) * 18, f = Math.sin(t * 5 + i * 2) * 7, s = 11 + i * 2; c.beginPath(); c.moveTo(x - s, y - f); c.quadraticCurveTo(x - s * 0.4, y - 5, x, y); c.quadraticCurveTo(x + s * 0.4, y - 5, x + s, y - f); c.stroke(); } }
-  function rail(c) { c.drawImage(still('rail', c => { rect(c, 0, 640, W, 80, '#5e4b52'); for (let x = 30; x < W; x += 152) rect(c, x, 482, 10, 170, '#f1ebe6'); for (const [y, h] of [[474, 14], [536, 7], [592, 7]]) rect(c, 0, y, W, h, '#fbf6f0'); }), 0, 0); }
+  function rail(c) { c.drawImage(still('rail', c => { rect(c, 0, 640, W, 80, '#5e4b52'); for (let x = 30; x < W; x += 152) rect(c, x, 482, 10, 170, '#f1ebe6'); for (const [y, h] of [[474, 14], [536, 7], [592, 7]]) rect(c, 0, y, W, h, '#fbf6f0'); }), 0, 0, W, H); }
 
   function fist(c, x, y, a, s = 1) { // 戴白手套、握住舵轮的手
     c.save(); c.translate(x, y); c.rotate(a); c.scale(s, s); c.strokeStyle = '#8e97ab'; c.lineWidth = 2; c.fillStyle = '#26385c'; rr(c, -30, 26, 60, 90, 12); c.fill(); c.fillStyle = '#e2bd62'; c.fillRect(-30, 44, 60, 6); c.fillRect(-30, 56, 60, 6);
@@ -483,12 +523,52 @@
     } },
   });
 
-  function drawBG(c, id, t) { (BG[id] || BG.black).draw(c, t); }
+  // ---------- 图片版背景与 CG ----------
+  // 各背景的动态效果，坐标按 1280×720；snow 是能看到雪的区域（省略表示全画面），glow 是灯，steam 是热气
+  const FX = Object.assign({ street: { snow: null }, shrine: { snow: null }, stage: { snow: null, confetti: 1 } }, window.BG_FX || {});
+  function cover(c, im, t, zoom = 1.03) { // 铺满画面并极缓慢地漂移
+    const k = Math.max(W / im.naturalWidth, H / im.naturalHeight) * zoom, w = im.naturalWidth * k, h = im.naturalHeight * k;
+    c.imageSmoothingQuality = 'high'; c.drawImage(im, (W - w) / 2 + Math.sin(t * 0.09) * (w - W) * 0.4, (H - h) / 2 + Math.sin(t * 0.07 + 1) * (h - H) * 0.4, w, h);
+  }
+  function effects(c, F, t) {
+    if (!F) return;
+    if (F.snow !== undefined) { const areas = F.snow || [[[0, 0], [W, 0], [W, H], [0, H]]]; for (const poly of areas) snow(c, t, F.snow ? 70 : 130, F.snow ? 0.75 : 0.9, k => { poly.forEach(([x, y], i) => (i ? k.lineTo(x, y) : k.moveTo(x, y))); k.closePath(); }); }
+    for (const [x, y, r, col] of F.glow || []) glow(c, x, y, r, col || 'rgba(255,205,140,.4)', 0.55 * flicker(t + x));
+    for (const [x, y, k] of F.steam || []) steam(c, x, y, t, k || 1);
+    if (F.motes) motes(c, t, F.motes[0], F.motes[1]); if (F.confetti) confetti(c, t);
+  }
+  function confetti(c, t) { for (let i = 0; i < 40; i++) { const [a, b, z] = drops[i + 60], y = ((b * 760 + t * (40 + z * 60)) % 760) - 20; c.save(); c.translate(a * W + Math.sin(t + i) * 26, y); c.rotate(t * 2 + i); c.fillStyle = ['#ffe39a', '#dfe6ff', '#ffc2cf'][i % 3]; c.globalAlpha = 0.8; c.fillRect(-4, -2, 8, 4); c.restore(); } }
+  function drawBG(c, id, t) { const im = picture('bg', id); if (im) { cover(c, im, t); effects(c, FX[id], t); } else (BG[id] || BG.black).draw(c, t); }
+
+  // 没有专门画的 CG 时，用背景画加立绘合成，不混用代码画的人物
+  const STAGING = {
+    page: ['bookshop', 'xu', 640, 1.18], tram: ['tram', 'xu', 600, 1.2], press: ['workshop', 'xu', 640, 1.12], snow: ['street', 'xu', 640, 1.24], morning: ['room_day', 'xu', 660, 1.14],
+    fitting: ['atelier', 'xinghe', 640, 1.2], stage: ['stage', 'xinghe', 640, 1.08], latte: ['cafe', 'sumian', 640, 1.18], hotpot: ['kotatsu', null],
+  };
+  function blurred(id) { const im = picture('bg', id); return still('blur/' + id, c => { const a = canvas(W / 5, H / 5), b = a.getContext('2d'); b.imageSmoothingQuality = 'high'; b.drawImage(im, 0, 0, a.width, a.height); c.imageSmoothingQuality = 'high'; c.drawImage(a, -W * 0.09, -H * 0.12, W * 1.18, H * 1.18); }); }
+  function staged(c, id, v, t) {
+    const [bg, who, x, s] = STAGING[id], L = BG[bg].light, one = (k, P, X, S) => person(c, k, P, t, X, 236 + (S - 0.9) * 150, S, L, true);
+    c.drawImage(blurred(bg), 0, 0, W, H);
+    if (who) one(who, v, x, v.near ? s * 1.22 : s); else { one('xinghe', { expr: v.a[0], turn: 0.4 }, 285, 0.86); one('sumian', { expr: v.a[2], turn: -0.4 }, 995, 0.86); one('xu', { expr: v.a[1] }, 640, 0.92); }
+    effects(c, { ...FX[bg], glow: null, steam: id === 'latte' || id === 'hotpot' ? [[600, 700, 1.6], [690, 700, 1.4]] : null, motes: id === 'page' || id === 'press' || id === 'fitting' ? [640, 330] : null }, t);
+  }
+  // 专门画的 CG：整张插画用动作系统动起来，坐标写在 js/cg-art.js
+  function painted(c, id, vi, v, t) {
+    const key = `${id}-${vi}`, im = picture('cg', key), R = (window.CG_ART || {})[key]; if (!im) return false;
+    const k = Math.max(W / im.naturalWidth, H / im.naturalHeight), w = im.naturalWidth * k, h = im.naturalHeight * k, place = { x: (W - w) / 2, y: (H - h) / 2, u: w / 1672 }, shut = picture('cg', key + '-closed') || im, open = picture('cg', key + '-talk') || im;
+    const out = R && window.Rig && Rig.render('cg/' + key, { swing: [], scene: true, size: 1672, ...R }, { face: im, shut, half: open, open }, voiced({ talk: v.talk, wind: v.wind }), t, place);
+    c.imageSmoothingQuality = 'high'; if (!out) c.drawImage(im, place.x, place.y, w, h); if (out) c.drawImage(out, 0, 0, W, H);
+    const F = (window.CG_FX || {})[id]; effects(c, F || (id === 'snow' || id.startsWith('shrine') ? { snow: null } : id === 'stage' ? { snow: null, confetti: 1 } : { motes: [640, 330] }), t); return true;
+  }
   function drawCG(c, id, vi, t, camT = null, talk) {
-    const g = CG[id]; let v = g.variants[vi] || g.variants[0]; if (talk !== undefined) v = { ...v, talk }; c.save(); if (camT !== null && g.camera) cam(c, camT, ...g.camera); g.draw(c, t, v); c.restore();
+    const g = CG[id]; let v = g.variants[vi] || g.variants[0]; if (talk !== undefined) v = { ...v, talk }; const pic = !g.custom && picture('cg', `${id}-${vi}`), S = STAGING[id];
+    c.save(); c.beginPath(); c.rect(0, 0, W, H); c.clip();
+    if (camT !== null && g.camera) { const [a, b, d] = g.camera; pic || (S && picture('bg', S[0])) ? cam(c, camT, [W / 2, H / 2 + (a[1] - H / 2) * 0.3, 1.0 + (a[2] - 1) * 0.3], [W / 2, H / 2 + (b[1] - H / 2) * 0.3, 1.0 + (b[2] - 1) * 0.3], d) : cam(c, camT, a, b, d); }
+    if (!(pic && painted(c, id, vi, v, t))) { if (S && picture('bg', S[0]) && (S[1] ? [S[1]] : ['xu', 'xinghe', 'sumian']).every(k => face(k, 'normal'))) staged(c, id, v, t); else g.draw(c, t, v); }
+    c.restore();
   }
   function drawSprite(c, id, P, t, x, bgId, alpha) {
-    const light = (BG[bgId] || BG.black).light; c.save(); c.globalAlpha = alpha; person(c, id, P, t, x, 236, 0.9, light); c.restore();
+    const light = (BG[bgId] || BG.black).light; c.save(); c.globalAlpha = alpha; person(c, id, P, t, x, 236, 0.9, light, true); c.restore();
   }
-  window.Scenes = { preload, W, H, BG, CG, drawBG, drawCG, drawSprite, ease };
+  window.Scenes = { preload, warm, setQuality, picture, W, H, BG, CG, drawBG, drawCG, drawSprite, ease };
 })();
