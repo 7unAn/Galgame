@@ -120,6 +120,8 @@
 我：你也说了。你说「重写」。
 知遥：……那是在批你的梦。写得太甜了。 ‖ ……あなたの夢を、添削してたの。甘すぎるんだもの。 ‖ とぼけて、でも耳が赤い
 @cg off
+@wear xu knit
+@wear xinghe casual
 门外「咚」的一声。拉门滑开一条缝，一把大剑和一只托盘叠在一起，倒了进来。
 @show xinghe pout 300
 @show xu panic 640
@@ -159,6 +161,8 @@
 * 「那……等我毕业以后再说吧。」 -> end_friend
 
 # xu_end
+@wear xu knit
+@wear xinghe casual
 @show xu teary
 知遥(teary)：……平时在页边只写一行，怎么当面说这么长。 ‖ もう……余白にはいつも一行しか書かないくせに、面と向かうと、こんなに長いんだから。 ‖ 泣き笑いで
 她抬手去擦眼角，忘了指尖全是油墨。
@@ -259,6 +263,8 @@
 @title 十二月二十三日|早安，搭档
 @bg atelier
 @bgm dawn
+@wear xinghe casual
+@wear xu knit
 我被缝纫机吵醒，身上盖着半件斗篷。
 @show xinghe shy
 星禾(shy)：早。斗篷是给你做的，不是给你当被子的。……不过，挺合身。 ‖ おはよ。そのマント、あなたの衣装であって、布団じゃないんだけど。……でも、似合ってる。 ‖ 照れながら、明るく
@@ -297,6 +303,8 @@
 * 「明年还有机会。今天先休息吧。」 -> end_friend
 
 # xinghe_end
+@wear xinghe casual
+@wear xu knit
 @show xinghe surprise
 星禾(surprise)：……银河。 ‖ ……天の川。 ‖ はっとして、つぶやく
 星禾(teary)：……「自己做」和「一个人做」，原来不是一回事啊。朔也，帮我。 ‖ ……「自分で作る」と「ひとりで作る」って、同じじゃなかったんだ。さくや、手伝って。 ‖ 涙目で、でも晴れやかに
@@ -323,6 +331,7 @@
 星禾：这次轮到我抢拍！ ‖ 今度は、私がフライング！ ‖ 笑って、飛び込むように
 雪灯笼的光里，她当着八百个人的面亲了我。观众以为是表演，掌声响了很久。
 只有第三排，一位板着脸的中年人，一边鼓掌，一边擦眼镜。
+@wear xinghe default
 @cg off
 @bg stage
 @show xinghe laugh
@@ -400,6 +409,8 @@
 @bgm dawn
 @show sumian shy
 木绵(shy)：早安，朔也先生。早餐是煎蛋、吐司和……心形的，不，树叶形的胡萝卜。 ‖ おはようございます、さくやさん。朝食は、目玉焼きとトースト、それと……ハート型、いえ、葉っぱ型の人参です。 ‖ 慌てて言い直して
+@wear xinghe casual
+@wear xu knit
 我：杯柄歪了。大概五十度。
 木绵(tender)：……今天，可以歪。 ‖ ……今日は、曲がっていても、かまいません。 ‖ やわらかく、少し照れて
 @show xinghe laugh 300
@@ -412,6 +423,7 @@
 星禾(pout)：现编的不算！ ‖ いま作ったのは、なし！ ‖ 口をとがらせて
 @hide all
 @fade
+@wear sumian coat
 @bg tram
 @se bell
 上午十点，她破例请了半天假，递给我一张行程表。十点零七分的电车，十点三十一分到早市，采购四十分钟。最下面用尺子画了一格，写着「空白（三十分钟）」。
@@ -420,6 +432,7 @@
 我：牵着手，什么都不做。
 木绵(shy)：……那么，三十分钟可能不够。我去改成四十五。 ‖ ……でしたら、三十分では、足りないかもしれません。四十五分に、直してきます。 ‖ 頬を染めて、大まじめに
 @hide all
+@wear sumian default
 @bg cafe_day
 @bgm dawn
 回到店里，星禾趴在吧台上吃布丁，随口问了一句。
@@ -449,6 +462,8 @@
 @hide all
 @fade
 @title 十二月二十四日|平安夜
+@wear xinghe default
+@wear xu default
 @bg cafe
 @bgm warm
 平安夜，「白昼」座无虚席。星禾穿着骑士装端盘子，知遥在小黑板上写今日的诗。
@@ -481,10 +496,10 @@
 @cg shrine 2
 木绵：参拜的步骤是，二礼、二拍手、一礼。 ‖ 参拝の作法は、二礼、二拍手、一礼です。 ‖ きりっとして
 我：然后呢？
-木绵：然后……把手，放进我的手套里。这是，第零条的补充说明。 ‖ それから……手を、私の手袋の中に。これは、第零条の、補足です。 ‖ 声が小さくなって、照れながら
+木绵：然后……请把手交给我。这是，第零条的补充说明。 ‖ それから……お手を、どうぞ。これは、第零条の、補足です。 ‖ 声が小さくなって、照れながら
 星禾：木绵姐！公约第三条！参道上，不许两个人并排挡路！ ‖ ゆうさん！規約第三条！参道で、二人並んで道をふさがない！ ‖ 遠くから、仕返しとばかりに
 木绵：参道不适用公约。……朔也。走吧。 ‖ 参道は、規約の適用外です。……さくや。行きましょう。 ‖ すまして、それから初めて呼び捨てで、小さく
-她第一次去掉了「先生」。说完，自己先把脸埋进了围巾里。
+她第一次去掉了「先生」。说完，自己先把脸埋进了袖子里。
 @cg off
 @ending sumian
 
@@ -509,6 +524,7 @@
   window.GAME = {
     key: 'night-bookstore:', story, titleBgm: 'snow',
     chars: ['xu', 'xinghe', 'sumian'], voices: ['秦老板'], voiceBase: 'assets/voice/', colors: { xu: '#dcbfe6', xinghe: '#ffd07a', sumian: '#a9cdea' },
+    wears: { xu: ['knit'], xinghe: ['casual'], sumian: ['coat'] }, // 各角色可以换的服装，剧本里用 @wear 换
     actors: { xu: ['bookshop', 'room', 'workshop', 'street', 'shrine'], xinghe: ['atelier', 'stage', 'shrine'], sumian: ['cafe', 'cafe_day', 'shrine'] }, // 人物鉴赏里可以换的背景
     cgs: ['hotpot', 'page', 'snow', 'morning', 'tram', 'press', 'fitting', 'stage', 'latte', 'shrine'],
     poses: { xu: { shy: 'chest', surprise: 'chest', serious: 'cross' }, xinghe: { shy: 'chest', tease: 'cross' }, sumian: { shy: 'chest', sad: 'chest', surprise: 'chest' } },

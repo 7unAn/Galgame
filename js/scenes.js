@@ -87,8 +87,11 @@
     return Promise.all(keys.map(decode));
   }
   function warm(keys) { for (const k of keys) decode(k); }
-  // 某个表情没有画时，用最接近的一张代替
-  function face(id, expr) { const P = pack(id), A = Art.CHARS[id].art; if (!P || !A) return null; let n = expr || 'normal'; while (n !== 'normal' && !P[n]) n = A.instead[n] || 'normal'; return picture(id, n); }
+  // 某个表情没有画时，用最接近的一张代替；换装的图片命名为「服装-表情」，没有这套服装时穿原来的
+  function face(id, expr, wear) {
+    const P = pack(id), A = Art.CHARS[id].art; if (!P || !A) return null;
+    const dress = wear && P[wear + '-normal'] ? wear + '-' : ''; let n = expr || 'normal'; while (n !== 'normal' && !P[dress + n]) n = A.instead[n] || 'normal'; return picture(id, dress + n);
+  }
 
   // 换表情时的小动作：受惊跳一下、害羞缩一下、生气抖一抖
   const moods = {};
@@ -129,9 +132,9 @@
   }
   const voiced = P => (P.talk && window.Sound && Sound.Voice.level ? { ...P, mouth: Sound.Voice.level() } : P);
   function portrait(l, id, P, t, x, y, s) {
-    const A = Art.CHARS[id].art, im = face(id, P.expr); if (!im) return false;
+    const A = Art.CHARS[id].art, get = n => face(id, n, P.outfit), im = get(P.expr); if (!im) return false;
     const u = A.unit * s, place = { x: x - A.cx * u, y: y + 18 * s - A.eyeY * u, u };
-    const out = window.Rig && Rig.render(id, A.rig, { face: im, shut: face(id, 'closed') || im, half: face(id, 'talk1') || im, open: face(id, 'talk2') || im }, voiced(P), t, place);
+    const out = window.Rig && Rig.render(id, A.rig, { face: im, shut: get('closed') || im, half: get('talk1') || im, open: get('talk2') || im }, voiced(P), t, place);
     if (out) l.drawImage(out, 0, 0, W, H); else { const w = (A.rig.size || im.naturalWidth) * u; strips(l, im, place.x, place.y, w, w * im.naturalHeight / im.naturalWidth, t); } return true;
   }
   function person(c, id, P, t, x, y, s, light, marks) {

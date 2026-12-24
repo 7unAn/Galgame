@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """把图片素材打包成网页能读取的 pack.js。
 
-  assets/xu、xinghe、sumian  三位女主角的立绘差分（透明 PNG，文件名就是表情名）
+  assets/xu、xinghe、sumian  三位女主角的立绘差分（透明 PNG，文件名就是表情名；换装写成「服装-表情名」，单独打包到 assets/wear）
   assets/bg                  背景（文件名就是背景名）
   assets/cg                  CG（<编号>-<差分号>.png，闭眼和说话的差分加 -closed、-talk）
 
@@ -47,6 +47,13 @@ def data(path, limit, quality):
     return 'data:image/webp;base64,' + base64.b64encode(out.getvalue()).decode()
 
 
+def write(pack, groups):
+    pack.parent.mkdir(exist_ok=True)
+    pack.write_text('(p => { for (const [g, m] of Object.entries(' + json.dumps(groups) + ')) p[g] = Object.assign(p[g] || {}, m); })(window.ART_PACK = window.ART_PACK || {});\n')
+    print(f'{pack.name}（{"、".join(groups)}）：{sum(map(len, groups.values()))} 张，{pack.stat().st_size / 1e6:.1f} MB')
+
+
+wear = {}
 for group, limit in (('xu', 1600), ('xinghe', 1600), ('sumian', 1600), ('bg', 2560), ('cg', 2560)):
     folder = assets / group
     files = sorted(folder.glob('*.png'))
@@ -57,6 +64,10 @@ for group, limit in (('xu', 1600), ('xinghe', 1600), ('sumian', 1600), ('bg', 25
         continue
     size, quality = ((2048, 84) if group in ('bg', 'cg') else (1536, 88)) if web else (limit, 93)
     images = {p.stem: data(p, size, quality) for p in files}
+    if group not in ('bg', 'cg'):
+        dressed = {n: images.pop(n) for n in list(images) if '-' in n}
+        if dressed:
+            wear[group] = dressed
     names, parts = list(images), [list(images)]
     if group == 'cg' and len(names) > 1:
         half, size, cut = sum(map(len, images.values())) / 2, 0, 0
@@ -66,6 +77,6 @@ for group, limit in (('xu', 1600), ('xinghe', 1600), ('sumian', 1600), ('bg', 25
         parts = [names[:cut], names[cut:]]
     for i, part in enumerate(parts):
         tail = str(i + 1) if i else ''
-        pack = web / f'{group}{tail}.js' if web else folder / f'pack{tail}.js'
-        pack.write_text(f'(p => {{ p.{group} = Object.assign(p.{group} || {{}}, ' + json.dumps({n: images[n] for n in part}) + '); })(window.ART_PACK = window.ART_PACK || {});\n')
-        print(f'{pack.name}（{group}）：{len(part)} 张，{pack.stat().st_size / 1e6:.1f} MB：' + '、'.join(part))
+        write(web / f'{group}{tail}.js' if web else folder / f'pack{tail}.js', {group: {n: images[n] for n in part}})
+if wear:
+    write(web / 'wear.js' if web else assets / 'wear' / 'pack.js', wear)

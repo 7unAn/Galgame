@@ -60,6 +60,7 @@
 《夜航书店》支持图片立绘、背景、CG 和逐句语音。文件不存在时，游戏会自动改用代码绘制的画面，并且不播放人声。这些文件夹已写进 `.gitignore`，不会上传到公开仓库：
 
 - `assets/xu/` `assets/xinghe/` `assets/sumian/`：三位女主角的立绘，透明背景的 PNG，宽高比 2:3。文件名就是表情名，另有口型 `talk1` `talk2`；至少要有 `normal`，缺少的表情会用相近的代替
+- 换装的立绘放在同一个文件夹，命名为 `服装-表情.png`，例如 `assets/xu/knit-smile.png`；剧本里写 `@wear xu knit` 换上，`@wear xu default` 换回。可用的服装在剧本文件末尾的 `wears` 里登记
 - `assets/bg/`：背景，文件名就是背景名，例如 `bookshop.png`
 - `assets/cg/`：CG，命名为 `编号-差分号.png`，例如 `page-0.png`；闭眼和张嘴的版本加 `-closed`、`-talk`
 - `assets/voice/<角色>/`：逐句日语语音（mp3）。日语台词和语气写在剧本里（`中文 ‖ 日语 ‖ 语气`），运行 `node tools/voice-lines.js` 可导出全部台词和对应文件名，配好后运行 `python3 tools/voice-env.py`，口型就会跟着声音开合
