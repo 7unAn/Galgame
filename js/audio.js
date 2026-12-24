@@ -66,7 +66,9 @@
     },
     // 提前载入接下来几句，点击后马上能听到
     prepare(list) { for (const src of list) if (!ready.has(src)) { const a = new Audio(); a.preload = 'auto'; a.src = src; ready.set(src, a); } while (ready.size > 8) ready.delete(ready.keys().next().value); },
-    stop() { if (voiceEl) { voiceEl.pause(); voiceEl = null; duck(false); } }, busy: () => !!voiceEl,
+    // 点得快、话没说完时，用不到 0.1 秒收住，不会“啪”地断掉
+    stop() { if (!voiceEl) return; const a = voiceEl, v = a.volume; let k = 6; voiceEl = null; duck(false); const id = setInterval(() => { if (--k > 0) a.volume = v * k / 6; else { a.pause(); clearInterval(id); } }, 14); },
+    busy: () => !!voiceEl,
     // 当前音量 0 到 1，供口型使用；数据由 tools/voice-env.py 生成，每秒 20 个，没有时返回 null
     level() { if (!voiceEl) return null; const e = (window.VOICE_ENV || {})[voiceEl.src.split('/').pop().replace(/\.\w+$/, '')]; return e ? (parseInt(e[Math.floor(voiceEl.currentTime * 20)] || '0', 36) || 0) / 35 : null; },
   };
