@@ -466,6 +466,7 @@
 
   Object.assign(CG, {
     title: { title: '标题画面', variants: [{ name: '主视觉' }], draw(c, t) { BG.street.draw(c, t); } },
+    shrine: { title: '元旦初诣', camera: [[640, 360, 1.0], [640, 320, 1.16], 12], variants: [{ name: '知遥', char: 'xu', expr: 'tender' }, { name: '星禾', char: 'xinghe', expr: 'laugh' }, { name: '木绵', char: 'sumian', expr: 'smile' }], draw(c, t, v) { BG.street.draw(c, t); person(c, v.char, v, t, 640, 270, 1.0, sideLight('#fff0dc', 0.16, '#8ea6c8', 0.2)); } },
     hotpot: { title: '四个人的火锅', camera: [[640, 400, 1.24], [640, 360, 1.0], 9], variants: [{ name: '热闹', a: ['laugh', 'smile', 'normal'] }, { name: '停了半秒', a: ['surprise', 'shy', 'surprise'] }], draw(c, t, v) {
       BG.bookshop.draw(c, t); const L = sideLight('#ffd09a', 0.16, '#5a5588', 0.16);
       person(c, 'xinghe', { expr: v.a[0], turn: 0.4 }, t, 300, 300, 0.82, L); person(c, 'sumian', { expr: v.a[2], turn: -0.4 }, t, 980, 300, 0.82, L); person(c, 'xu', { expr: v.a[1] }, t, 640, 268, 0.82, L);
@@ -556,11 +557,11 @@
   // 没有专门画的 CG 时，用背景画加立绘合成，不混用代码画的人物
   const STAGING = {
     page: ['bookshop', 'xu', 640, 1.18], tram: ['tram', 'xu', 600, 1.2], press: ['workshop', 'xu', 640, 1.12], snow: ['street', 'xu', 640, 1.24], morning: ['room_day', 'xu', 660, 1.14],
-    fitting: ['atelier', 'xinghe', 640, 1.2], stage: ['stage', 'xinghe', 640, 1.08], latte: ['cafe', 'sumian', 640, 1.18], hotpot: ['kotatsu', null],
+    fitting: ['atelier', 'xinghe', 640, 1.2], stage: ['stage', 'xinghe', 640, 1.08], latte: ['cafe', 'sumian', 640, 1.18], hotpot: ['kotatsu', null], shrine: ['shrine', 'each', 640, 1.16],
   };
   function blurred(id) { const im = picture('bg', id); return still('blur/' + id, c => { const a = canvas(W / 5, H / 5), b = a.getContext('2d'); b.imageSmoothingQuality = 'high'; b.drawImage(im, 0, 0, a.width, a.height); c.imageSmoothingQuality = 'high'; c.drawImage(a, -W * 0.09, -H * 0.12, W * 1.18, H * 1.18); }); }
   function staged(c, id, v, t) {
-    const [bg, who, x, s] = STAGING[id], L = BG[bg].light, one = (k, P, X, S) => person(c, k, P, t, X, 236 + (S - 0.9) * 150, S, L, true);
+    const [bg, lead, x, s] = STAGING[id], who = lead === 'each' ? v.char : lead, L = BG[bg].light, one = (k, P, X, S) => person(c, k, P, t, X, 236 + (S - 0.9) * 150, S, L, true);
     c.drawImage(blurred(bg), 0, 0, W, H);
     if (who) one(who, v, x, v.near ? s * 1.22 : s); else { one('xinghe', { expr: v.a[0], turn: 0.4 }, 285, 0.86); one('sumian', { expr: v.a[2], turn: -0.4 }, 995, 0.86); one('xu', { expr: v.a[1] }, 640, 0.92); }
     effects(c, { ...FX[bg], glow: null, steam: id === 'latte' || id === 'hotpot' ? [[600, 700, 1.6], [690, 700, 1.4]] : null, motes: id === 'page' || id === 'press' || id === 'fitting' ? [640, 330] : null }, t);
@@ -577,7 +578,7 @@
     const g = CG[id]; let v = g.variants[vi] || g.variants[0]; if (talk !== undefined) v = { ...v, talk }; const pic = !g.custom && picture('cg', `${id}-${vi}`), S = STAGING[id];
     c.save(); c.beginPath(); c.rect(0, 0, W, H); c.clip();
     if (camT !== null && g.camera) { const [a, b, d] = g.camera; pic || (S && picture('bg', S[0])) ? cam(c, camT, [W / 2, H / 2 + (a[1] - H / 2) * 0.3, 1.0 + (a[2] - 1) * 0.3], [W / 2, H / 2 + (b[1] - H / 2) * 0.3, 1.0 + (b[2] - 1) * 0.3], d) : cam(c, camT, a, b, d); }
-    if (!(pic && painted(c, id, vi, v, t))) { if (S && picture('bg', S[0]) && (S[1] ? [S[1]] : ['xu', 'xinghe', 'sumian']).every(k => face(k, 'normal'))) staged(c, id, v, t); else g.draw(c, t, v); }
+    if (!(pic && painted(c, id, vi, v, t))) { if (S && picture('bg', S[0]) && (S[1] ? [S[1]] : ['xu', 'xinghe', 'sumian']).every(k => face(k === 'each' ? v.char : k, 'normal'))) staged(c, id, v, t); else g.draw(c, t, v); }
     c.restore();
   }
   function drawSprite(c, id, P, t, x, bgId, alpha) {

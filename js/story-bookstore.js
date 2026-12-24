@@ -154,6 +154,16 @@
 她拿铅笔敲我的头，敲到第三下，改成了一个吻。柜台后面，秦老板把账本举高，挡住了自己的脸。
 @cg off
 @fade
+@fade
+@title 一月一日|初诣
+@bg shrine
+@bgm dawn
+@cg shrine 0
+知遥：你许了什么愿？ ‖ どんなお願いをしたの？ ‖ 白い息を吐きながら、やさしく
+我：说出来就不灵了。
+知遥：那我写给你看。……手借我一下。 ‖ じゃあ、書いて教えてあげる。……手、貸して。 ‖ いたずらっぽく
+她用指尖在我的手心里写字，一笔一划。写完以后，没有把手收回去。
+@cg off
 二月，那本书摆在毕业展的正中间。封面上，有两个名字。
 @ending xu
 
@@ -231,6 +241,16 @@
 星禾(tease)：所以，搭档，十年的合同，签不签？ ‖ というわけで、相棒さん。十年契約、サインする？ ‖ いたずらっぽく、期待をこめて
 我：只有十年？
 星禾(shy)：……你又抢拍。 ‖ ……また、フライング。 ‖ 照れて、小さく
+@hide all
+@fade
+@title 一月一日|初诣
+@bg shrine
+@bgm dawn
+@cg shrine 1
+星禾：这件振袖，改了三次！怎么样？不许只说「好看」！ ‖ この振袖、三回も直したの！どう？「似合う」だけじゃ、だめだからね！ ‖ くるっと回って、得意げに
+我：好看得我忘了许愿。
+星禾：……犯规。这句，犯规。 ‖ ……反則。いまの、反則。 ‖ 真っ赤になって
+@cg off
 @ending xinghe
 
 # sumian_1
@@ -314,6 +334,16 @@
 @show sumian laugh
 木绵(laugh)：欢迎回家，朔也先生。 ‖ おかえりなさい、さくやさん。 ‖ 心からの笑顔で
 那是她第一次，在守则之外笑出声来。
+@hide all
+@fade
+@title 一月一日|初诣
+@bg shrine
+@bgm dawn
+@cg shrine 2
+木绵：参拜的步骤是，二礼、二拍手、一礼。 ‖ 参拝の作法は、二礼、二拍手、一礼です。 ‖ きりっとして
+我：然后呢？
+木绵：然后……把手，放进我的手套里。这是，第零条的补充说明。 ‖ それから……手を、私の手袋の中に。これは、第零条の、補足です。 ‖ 声が小さくなって、照れながら
+@cg off
 @ending sumian
 
 # end_friend
@@ -336,7 +366,7 @@
   window.GAME = {
     key: 'night-bookstore:', story, titleBgm: 'snow',
     chars: ['xu', 'xinghe', 'sumian'], voices: ['秦老板'], voiceBase: 'assets/voice/',
-    cgs: ['hotpot', 'page', 'snow', 'morning', 'tram', 'press', 'fitting', 'stage', 'latte'],
+    cgs: ['hotpot', 'page', 'snow', 'morning', 'tram', 'press', 'fitting', 'stage', 'latte', 'shrine'],
     poses: { xu: { shy: 'chest', surprise: 'chest', serious: 'cross' }, xinghe: { shy: 'chest', tease: 'cross' }, sumian: { shy: 'chest', sad: 'chest', surprise: 'chest' } },
     chapters: [['start', '初雪，搬家'], ['xu_1', '久世知遥 · 第四十七页'], ['xu_end', '久世知遥 · 平安夜'], ['xinghe_1', '鸣海星禾 · 占星骑士'], ['xinghe_end', '鸣海星禾 · 雪灯祭'], ['sumian_1', '黑濑木绵 · 白昼打烊之后'], ['sumian_end', '黑濑木绵 · 第零条'], ['end_friend', '四个人的平安夜']],
     primes: { xu_end: ['workshop', 'press'], xinghe_end: ['atelier', 'dawn'], sumian_end: ['cafe_day', 'dawn'] },

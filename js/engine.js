@@ -37,7 +37,7 @@
       GAME.title(ctx, now);
     } else if (S) {
       const speaking = line && (line.shown < line.full.length || Sound.Voice.busy()) ? byName[line.who] : null; bgT += dt; cgT += dt;
-      if (S.cg) Scenes.drawCG(ctx, S.cg[0], S.cg[1], now, cgT, speaking && speaking === CG[S.cg[0]].char ? 1 : 0);
+      if (S.cg) Scenes.drawCG(ctx, S.cg[0], S.cg[1], now, cgT, speaking && speaking === ((CG[S.cg[0]].variants[S.cg[1]] || {}).char || CG[S.cg[0]].char) ? 1 : 0);
       else {
         Scenes.drawBG(ctx, S.bg, now);
         // 说话的人画在最前面，其他人稍微压暗；换位置时滑过去
