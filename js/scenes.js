@@ -241,6 +241,41 @@
       c.save(); c.globalAlpha = 0.35 + Math.sin(t * 0.4) * 0.06; c.fillStyle = '#fff6da'; for (const x of [180, 560, 940]) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x + 110, 0); c.lineTo(x + 330, H); c.lineTo(x + 120, H); c.fill(); } c.restore(); motes(c, t, 640, 360);
     } },
   });
+  Object.assign(BG, {
+    atelier: { name: '星禾的房间', light: tint('#ffd6a0', 0.07), draw(c, t) {
+      c.drawImage(still('atelier', c => {
+        rect(c, 0, 0, W, H, vgrad(c, [[0, '#3f4468'], [1, '#7b6a80']])); snowTown(c, 500, 90, 300, 300); windowFrame(c, 500, 90, 300, 300, '#d9d3e2', 2);
+        rect(c, 40, 120, 380, 8, '#c9c2d6'); const q = rnd(19), pal = ['#e9e6f2', '#2f4170', '#c9858f', '#e4c477', '#7fa3b5', '#8f7bb0', '#f1ede4']; for (let i = 0; i < 9; i++) { const x = 52 + i * 41, h = 190 + q() * 110; c.fillStyle = pal[i % 7]; c.beginPath(); c.moveTo(x, 128); c.lineTo(x + 38, 128); c.quadraticCurveTo(x + 46, 128 + h * 0.6, x + 40, 128 + h); c.lineTo(x - 3, 128 + h); c.quadraticCurveTo(x - 6, 128 + h * 0.6, x, 128); c.fill(); }
+        for (let i = 0; i < 7; i++) { c.save(); c.translate(900 + (i % 4) * 84, 130 + (i / 4 | 0) * 130); c.rotate((q() - 0.5) * 0.16); rect(c, 0, 0, 70, 104, '#f5f1e8'); c.strokeStyle = '#7a86a8'; c.lineWidth = 2; c.beginPath(); c.arc(35, 24, 9, 0, TAU); c.moveTo(35, 34); c.lineTo(18, 88); c.lineTo(52, 88); c.closePath(); c.stroke(); c.restore(); }
+        rect(c, 0, 580, W, 140, vgrad(c, [[0, '#a78468'], [1, '#5d4748']], 580, 720)); rect(c, 0, 572, W, 9, '#d3ab86'); c.fillStyle = '#e8e5ee'; rr(c, 930, 500, 210, 74, 14); c.fill(); rr(c, 1080, 440, 50, 90, 10); c.fill(); rr(c, 940, 440, 160, 34, 14); c.fill(); rect(c, 954, 470, 10, 60, '#8f93a8'); c.fillStyle = '#c0c3d4'; c.beginPath(); c.arc(1148, 470, 24, 0, TAU); c.fill();
+      }), 0, 0);
+      snow(c, t, 70, 0.8, k => k.rect(507, 97, 286, 286)); fairy(c, t);
+    } },
+    kotatsu: { name: '下宿的茶之间', light: tint('#ffd3a0', 0.08), draw(c, t) { BG.bookshop.draw(c, t); } },
+    cafe: { name: '喫茶「白昼」·夜', light: tint('#ffc890', 0.1), draw(c, t) { cafe(c, t, false); } },
+    cafe_day: { name: '喫茶「白昼」·早晨', light: tint('#fff4e4', 0.05), draw(c, t) { cafe(c, t, true); } },
+    stage: { name: '雪灯祭舞台', light: tint('#c4b8ff', 0.08), draw(c, t) {
+      c.drawImage(still('stage', c => {
+        rect(c, 0, 0, W, H, vgrad(c, [[0, '#141735'], [0.7, '#3d3a74'], [1, '#1d1b3a']])); c.fillStyle = '#e8ebfa'; const q = rnd(23); for (let i = 0; i < 90; i++) { c.globalAlpha = 0.3 + q() * 0.6; c.beginPath(); c.arc(q() * W, q() * 460, 0.8 + q() * 2, 0, TAU); c.fill(); } c.globalAlpha = 1;
+        c.strokeStyle = 'rgba(200,210,255,.4)'; c.lineWidth = 2; c.beginPath(); [[180, 150], [290, 210], [380, 170], [470, 260], [850, 180], [960, 130], [1060, 220], [1160, 170]].forEach(([x, y], i) => i && i !== 4 ? c.lineTo(x, y) : c.moveTo(x, y)); c.stroke();
+        for (const x of [0, 1100]) { c.fillStyle = '#6a2f4c'; c.fillRect(x, 0, 180, 580); c.fillStyle = 'rgba(0,0,0,.22)'; for (let i = 0; i < 5; i++) c.fillRect(x + i * 38, 0, 16, 580); } rect(c, 0, 0, W, 54, '#55243d');
+        rect(c, 0, 560, W, 90, vgrad(c, [[0, '#7d6b8f'], [1, '#463b62']], 560, 650)); rect(c, 0, 650, W, 70, '#120f24');
+        for (let i = 0; i < 26; i++) { c.fillStyle = '#0a0818'; c.beginPath(); c.arc(i * 52 + 8, 704 - (i * 37) % 14, 27, 0, TAU); c.fill(); }
+      }), 0, 0);
+      c.save(); c.globalCompositeOperation = 'lighter'; for (let i = 0; i < 4; i++) { const x = 240 + i * 266, e = 640 + Math.sin(t * 0.6 + i * 1.4) * 150; const g = c.createLinearGradient(x, 40, e, 600); g.addColorStop(0, i % 2 ? 'rgba(255,215,170,.34)' : 'rgba(170,190,255,.34)'); g.addColorStop(1, 'rgba(120,130,255,0)'); c.fillStyle = g; c.beginPath(); c.moveTo(x - 10, 40); c.lineTo(x + 10, 40); c.lineTo(e + 130, 610); c.lineTo(e - 130, 610); c.fill(); } c.restore();
+    } },
+  });
+  function fairy(c, t) { c.strokeStyle = '#5a5576'; c.lineWidth = 2; for (const [y, d, o] of [[40, 60, 0], [22, 100, 3]]) { c.beginPath(); c.moveTo(0, y); c.quadraticCurveTo(W / 2, y + d * 2, W, y); c.stroke(); for (let i = 1; i < 16; i++) { const k = i / 16, x = k * W, yy = y + d * 4 * k * (1 - k), a = 0.65 + Math.sin(t * 2 + i * 1.9 + o) * 0.35; glow(c, x, yy + 7, 42, 'rgba(255,222,150,.8)', a); c.fillStyle = '#fff3c9'; c.beginPath(); c.arc(x, yy + 7, 4.5, 0, TAU); c.fill(); } } }
+  function cafe(c, t, day) {
+    c.drawImage(still(day ? 'cafe_day' : 'cafe', c => {
+      rect(c, 0, 0, W, H, vgrad(c, day ? [[0, '#e7ddd2'], [1, '#f3ebe0']] : [[0, '#3b3238'], [1, '#6a5349']])); rect(c, 0, 420, W, 170, day ? '#b9a08c' : '#4a3733'); c.strokeStyle = 'rgba(0,0,0,.14)'; c.lineWidth = 3; for (let x = 20; x < W; x += 120) c.strokeRect(x, 440, 100, 130);
+      snowTown(c, 90, 80, 470, 310, day); windowFrame(c, 90, 80, 470, 310, day ? '#fffaf2' : '#8d7466', 3); c.save(); c.translate(325, 130); c.fillStyle = day ? '#5b4a44' : '#ffe2ad'; c.font = '34px serif'; c.textAlign = 'center'; c.fillText('白  昼', 0, 0); c.restore();
+      for (const y of [150, 250, 350]) { rect(c, 760, y, 440, 12, day ? '#8f6f58' : '#7a5a48'); for (let i = 0; i < 10; i++) { const x = 780 + i * 42; c.fillStyle = i % 3 === 1 ? '#a9c0c9' : '#f6f2ec'; if (y === 250) { rr(c, x, y - 52, 26, 52, 5); c.fill(); c.fillStyle = '#6b4636'; c.fillRect(x + 3, y - 36, 20, 33); } else { c.beginPath(); c.moveTo(x, y - 26); c.lineTo(x + 28, y - 26); c.quadraticCurveTo(x + 26, y, x + 14, y); c.quadraticCurveTo(x + 2, y, x, y - 26); c.fill(); } } }
+      rect(c, 0, 590, W, 130, vgrad(c, day ? [[0, '#c69a76'], [1, '#8b6650']] : [[0, '#94694d'], [1, '#4c332c']], 590, 720)); rect(c, 0, 583, W, 9, day ? '#ecc9a4' : '#c5936c');
+    }), 0, 0);
+    if (!day) snow(c, t, 80, 0.8, k => k.rect(97, 87, 456, 296));
+    for (const x of [430, 850]) { rect(c, x - 1.5, 0, 3, 60, '#4a3a38'); c.fillStyle = day ? '#e9dccb' : '#ffe6b8'; c.beginPath(); c.moveTo(x - 16, 58); c.lineTo(x + 16, 58); c.lineTo(x + 42, 100); c.lineTo(x - 42, 100); c.fill(); if (!day) glow(c, x, 110, 360, 'rgba(255,205,135,.5)', flicker(t)); } if (day) motes(c, t, 500, 330);
+  }
   function motes(c, t, x, y) { for (let i = 0; i < 22; i++) { const [a, b, z] = drops[i + 40], u = (t * 0.03 + a) % 1; glow(c, x - 560 + b * 1120 + Math.sin(t * 0.5 + i) * 20, y + 330 - u * 660, 4 + z * 5, 'rgba(255,236,190,.9)', Math.sin(u * Math.PI) * 0.7); } }
   function wheel(c, x, y, r, a) { c.save(); c.translate(x, y); c.rotate(a); c.strokeStyle = '#2b2d36'; c.lineWidth = 16; c.beginPath(); c.arc(0, 0, r, 0, TAU); c.stroke(); c.lineWidth = 9; for (let i = 0; i < 6; i++) { c.rotate(TAU / 6); c.beginPath(); c.moveTo(0, 0); c.lineTo(r, 0); c.stroke(); } c.fillStyle = '#9a8450'; c.beginPath(); c.arc(0, 0, 17, 0, TAU); c.fill(); c.restore(); }
   function tram(c, t) {
@@ -389,6 +424,34 @@
   };
 
   Object.assign(CG, {
+    hotpot: { title: '四个人的火锅', camera: [[640, 400, 1.24], [640, 360, 1.0], 9], variants: [{ name: '热闹', a: ['laugh', 'smile', 'normal'] }, { name: '停了半秒', a: ['surprise', 'shy', 'surprise'] }], draw(c, t, v) {
+      BG.bookshop.draw(c, t); const L = sideLight('#ffd09a', 0.16, '#5a5588', 0.16);
+      person(c, 'xinghe', { expr: v.a[0], turn: 0.4 }, t, 300, 300, 0.82, L); person(c, 'sumian', { expr: v.a[2], turn: -0.4 }, t, 980, 300, 0.82, L); person(c, 'xu', { expr: v.a[1] }, t, 640, 268, 0.82, L);
+      rect(c, -40, 600, W + 80, 160, vgrad(c, [[0, '#a5734f'], [1, '#6a4634']], 600, 720)); rect(c, -40, 595, W + 80, 7, '#d6a67c');
+      for (const [x, y, k] of [[250, 648, 0], [400, 676, 1], [880, 676, 2], [1030, 648, 3]]) { c.fillStyle = '#f3efe8'; c.strokeStyle = '#8d8378'; c.lineWidth = 2; c.beginPath(); c.ellipse(x, y, 62, 17, 0, 0, TAU); c.fill(); c.stroke(); c.fillStyle = ['#c9605a', '#7aa35f', '#e6c78c', '#d98a6a'][k]; for (let i = 0; i < 7; i++) { c.beginPath(); c.ellipse(x - 36 + i * 12, y - 6 + (i % 2) * 5, 11, 6, i, 0, TAU); c.fill(); } }
+      c.fillStyle = '#b9873f'; c.strokeStyle = '#6d4a1c'; c.lineWidth = 3; rr(c, 510, 600, 260, 96, 34); c.fill(); c.stroke(); c.fillStyle = '#b8442f'; c.beginPath(); c.ellipse(640, 604, 132, 26, 0, 0, TAU); c.fill(); c.stroke();
+      for (let i = 0; i < 12; i++) { const u = (t * 0.8 + i * 0.37) % 1; c.fillStyle = `rgba(255,190,140,${0.7 * (1 - u)})`; c.beginPath(); c.arc(550 + (i * 47) % 180, 602 + (i % 3) * 7 - 6, 3 + u * 7, 0, TAU); c.fill(); }
+      for (const x of [580, 640, 700]) steam(c, x, 588, t + x * 0.1, 1.5); glow(c, 640, 560, 520, 'rgba(255,190,120,.2)');
+    } },
+    fitting: { title: '一厘米的余量', char: 'xinghe', camera: [[640, 360, 1.0], [640, 310, 1.3], 12], variants: [{ name: '开工', expr: 'smile', turn: -0.2 }, { name: '九十四', expr: 'surprise', turn: 0.1 }, { name: '直说', expr: 'shy', turn: 0.15, tilt: 0.05 }], draw(c, t, v) {
+      BG.atelier.draw(c, t); person(c, 'xinghe', v, t, 640, 276, 1.02, sideLight('#ffd79e', 0.26, '#4a4f8c', 0.24));
+      // 前景：立着的泡沫大剑
+      c.save(); c.translate(1010, 760); c.rotate(0.16 + Math.sin(t * 0.7) * 0.006); c.fillStyle = '#d9deec'; c.strokeStyle = '#7480a0'; c.lineWidth = 3; c.beginPath(); c.moveTo(-34, -190); c.lineTo(-30, -650); c.lineTo(0, -720); c.lineTo(30, -650); c.lineTo(34, -190); c.closePath(); c.fill(); c.stroke(); c.fillStyle = '#f7f9ff'; c.fillRect(-5, -660, 10, 470); c.fillStyle = '#2f4170'; rr(c, -92, -196, 184, 30, 12); c.fill(); c.stroke(); rect(c, -12, -168, 24, 170, '#6b4a35'); const s = (Math.sin(t * 1.6) + 1) / 2; glow(c, 0, -520 + s * 260, 70, 'rgba(255,255,255,.7)', 0.6); c.restore();
+      fairy(c, t); motes(c, t, 640, 330);
+    } },
+    stage: { title: '银河的裂缝', char: 'xinghe', camera: [[640, 360, 1.0], [640, 300, 1.22], 12], variants: [{ name: '亮相', expr: 'serious', turn: 0.1, wind: 0.3 }, { name: '剧本改了', expr: 'shy', turn: -0.1, tilt: 0.04, wind: 0.12 }], draw(c, t, v) {
+      BG.stage.draw(c, t); glow(c, 640, 330, 460, 'rgba(210,215,255,.4)', 0.9 + Math.sin(t * 1.2) * 0.08); person(c, 'xinghe', v, t, 640, 284, 1.02, sideLight('#ffdcb0', 0.24, '#5a62c8', 0.3));
+      // 斗篷上流动的银线
+      c.save(); c.globalCompositeOperation = 'lighter'; for (let i = 0; i < 46; i++) { const u = (i / 46 + t * 0.05) % 1, x = 640 - 150 + u * 40 + Math.sin(u * 9 + i) * 16, y = 470 + u * 260; glow(c, x, y, 5 + (i % 4) * 3, 'rgba(225,235,255,.95)', 0.4 + 0.5 * Math.sin(t * 4 + i) ** 2); } c.restore();
+      for (let i = 0; i < 40; i++) { const [a, b, z] = drops[i + 60], y = ((b * 760 + t * (40 + z * 60)) % 760) - 20; c.save(); c.translate(a * W + Math.sin(t + i) * 26, y); c.rotate(t * 2 + i); c.fillStyle = ['#ffe39a', '#dfe6ff', '#ffc2cf'][i % 3]; c.globalAlpha = 0.85; c.fillRect(-4, -2, 8, 4); c.restore(); }
+    } },
+    latte: { title: '树叶形状的心', char: 'sumian', camera: [[640, 440, 1.26], [640, 330, 1.08], 11], variants: [{ name: '拿铁', expr: 'normal', turn: -0.15 }, { name: '是树叶', expr: 'shy', turn: 0.25, tilt: 0.03 }, { name: '第一条', expr: 'closed', turn: -0.05, tilt: -0.05 }], draw(c, t, v) {
+      BG.cafe.draw(c, t); person(c, 'sumian', v, t, 640, 276, 1.0, sideLight('#ffcf94', 0.28, '#4b4a72', 0.24));
+      rect(c, -40, 610, W + 80, 160, vgrad(c, [[0, '#8a5f46'], [1, '#4a3029']], 610, 720)); rect(c, -40, 604, W + 80, 7, '#cf9f77');
+      c.save(); c.translate(640, 650); c.fillStyle = '#f7f4ee'; c.strokeStyle = '#8f8679'; c.lineWidth = 2.5; c.beginPath(); c.ellipse(0, 26, 128, 24, 0, 0, TAU); c.fill(); c.stroke(); c.beginPath(); c.moveTo(-82, -18); c.quadraticCurveTo(-74, 34, 0, 36); c.quadraticCurveTo(74, 34, 82, -18); c.closePath(); c.fill(); c.stroke(); c.lineWidth = 10; c.strokeStyle = '#e6e0d5'; c.beginPath(); c.arc(92, 0, 18, -1.3, 1.5); c.stroke();
+      c.fillStyle = '#a56c40'; c.strokeStyle = '#8f8679'; c.lineWidth = 2; c.beginPath(); c.ellipse(0, -18, 82, 19, 0, 0, TAU); c.fill(); c.stroke(); const s = 1 + Math.sin(t * 1.8) * 0.03; c.scale(s, s * 0.36); c.fillStyle = '#fff6e6'; c.beginPath(); c.moveTo(0, -18); c.bezierCurveTo(-52, -68, -58, -98, -26, -98 + 12); c.bezierCurveTo(-10, -84, 0, -72, 0, -66); c.bezierCurveTo(0, -72, 10, -84, 26, -86); c.bezierCurveTo(58, -98, 52, -68, 0, -18); c.fill(); c.restore();
+      steam(c, 610, 622, t, 1.1); steam(c, 670, 622, t + 2, 1.1);
+    } },
     page: { title: '第四十七页', char: 'xu', camera: [[640, 430, 1.32], [640, 330, 1.06], 11], variants: [{ name: '低头', expr: 'surprise', turn: -0.2, tilt: -0.04, ly: 0.9 }, { name: '笑意', expr: 'smile', turn: 0.15, tilt: 0.04 }, { name: '脸红', expr: 'shy', turn: 0.25, tilt: 0.05 }], draw(c, t, v) {
       BG.bookshop.draw(c, t); person(c, 'xu', { ...v, pose: 'book' }, t, 640, 270, 0.98, sideLight('#ffcf94', 0.3, '#5a5588', 0.26)); lamp(c, 980, 700, 1.5); motes(c, t, 640, 330);
     } },

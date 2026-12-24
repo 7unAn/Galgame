@@ -76,9 +76,10 @@
     }
   }
   const snapshot = () => JSON.parse(JSON.stringify({ S, log: log.slice(-80), text: line ? line.full : '', time: Date.now() }));
-  const voiceOf = text => GAME.voice && GAME.voice.lines[text] ? GAME.voice.base + GAME.voice.lines[text][0] + '.mp3' : null;
+  const voices = {}; for (const o of ops) if (o.ja) voices[o.who + o.text] = GAME.voiceBase + byName[o.who] + '/' + Script.voiceId(byName[o.who], o.ja) + '.mp3';
+  const voiceOf = (who, text) => voices[who + text] || null;
   function say(o) {
-    const v = o.who && voiceOf(o.text); if (v && !skipping()) Sound.Voice.play(v); else Sound.Voice.stop();
+    const v = voiceOf(o.who, o.text); if (v && !skipping()) Sound.Voice.play(v); else Sound.Voice.stop();
     const id = byName[o.who], ch = S.chars.find(c => c.id === id); if (ch && o.expr) ch.expr = o.expr;
     const h = hash(o.who + o.text); line = { who: o.who, full: o.text, shown: 0, acc: 0, wasRead: !!prog.read[h], h };
     $('#name').textContent = o.who; $('#text').textContent = ''; log.push([o.who, o.text]); if (log.length > 300) log.shift(); store.set('auto', snapshot());
@@ -154,10 +155,10 @@
     const range = (name, key, min, max, step, show) => { const r = el('label', 'row', ''), i = el('input'), v = el('span', '', show(conf[key])); Object.assign(i, { type: 'range', min, max, step }); i.value = conf[key]; i.oninput = () => { conf[key] = Number(i.value); v.textContent = show(conf[key]); store.set('conf', conf); Sound.setVol({ bgm: conf.bgm, se: conf.se, voice: conf.voice }); }; r.append(el('span', '', name), i, v); return r; };
     const pct = v => Math.round(v * 100) + '%', r = el('label', 'row'), i = el('input'); i.type = 'checkbox'; i.checked = conf.skipAll; i.onchange = () => { conf.skipAll = i.checked; store.set('conf', conf); }; r.append(el('span', '', '快进未读内容'), i);
     const f = el('button', 'tile'); f.style.minHeight = 0; f.append(el('div', '', '切换全屏')); f.onclick = () => { if (document.fullscreenElement) document.exitFullscreen(); else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => toast('浏览器不允许全屏')); };
-    panel('设置', range('文字速度', 'text', 15, 120, 5, v => v + ' 字/秒'), range('自动播放间隔', 'auto', 500, 4000, 100, v => (v / 1000).toFixed(1) + ' 秒'), range('音乐音量', 'bgm', 0, 1, 0.05, pct), range('音效音量', 'se', 0, 1, 0.05, pct), ...(GAME.voice ? [range('语音音量', 'voice', 0, 1, 0.05, pct)] : []), r, f,
+    panel('设置', range('文字速度', 'text', 15, 120, 5, v => v + ' 字/秒'), range('自动播放间隔', 'auto', 500, 4000, 100, v => (v / 1000).toFixed(1) + ' 秒'), range('音乐音量', 'bgm', 0, 1, 0.05, pct), range('音效音量', 'se', 0, 1, 0.05, pct), ...(GAME.voiceBase ? [range('语音音量', 'voice', 0, 1, 0.05, pct)] : []), r, f,
       el('p', 'keys', '空格 / 回车 / 点击：继续　Ctrl：按住快进　A：自动　H / 右键：隐藏界面　L：回顾　Esc：返回'));
   }
-  function showLog() { panel('回顾', ...log.map(([w, t, pick]) => { const r = el('div', 'log'); r.append(el('b', '', pick ? '选择' : w), el('span', pick ? 'pick' : '', t)); const v = w && voiceOf(t); if (v) { const b = el('button', 'replay', '重听'); b.onclick = () => Sound.Voice.play(v); r.append(b); } return r; })); $('#body').scrollTop = 1e6; }
+  function showLog() { panel('回顾', ...log.map(([w, t, pick]) => { const r = el('div', 'log'); r.append(el('b', '', pick ? '选择' : w), el('span', pick ? 'pick' : '', t)); const v = voiceOf(w, t); if (v) { const b = el('button', 'replay', '重听'); b.onclick = () => Sound.Voice.play(v); r.append(b); } return r; })); $('#body').scrollTop = 1e6; }
 
   const ACT = {
     new: () => start('start'), continue: () => restore(store.get('auto', null)), load: () => slots(false), save: () => { if (busy) return toast('演出结束后再存档'); slots(true); }, chapters, gallery, config, close: closePanel, log: showLog,

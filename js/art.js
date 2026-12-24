@@ -33,7 +33,7 @@
   };
 
   CHARS.xu = {
-    name: '许知遥', long: false, bun: true, seed: 0.8, outfit: 'coat', skin: '#fdeae1', skinSh: '#e6bdb4', line: '#6d4a55',
+    name: '知遥', long: false, bun: true, seed: 0.8, outfit: 'coat', skin: '#fdeae1', skinSh: '#e6bdb4', line: '#6d4a55',
     hair: ['#40363a', '#6a5b5c', '#b9a6a0', '#524648'], hairLine: '#2f2629',
     iris: ['#3d3234', '#857069', '#cbb7a8'], lip: '#c26a72',
     // 图片立绘；文件不存在时自动改用代码绘制。坐标是立绘原图（1024×1536）的像素位置，含义见 js/rig.js
@@ -53,6 +53,18 @@
       },
     },
   };
+
+  CHARS.xinghe = {
+    name: '星禾', long: false, bob: true, clips: true, seed: 1.6, outfit: 'knight', skin: '#fde6d8', skinSh: '#ecb9a4', line: '#74463a',
+    hair: ['#8a5a3c', '#b98456', '#efcf9f', '#9c6a47'], hairLine: '#5c3725', iris: ['#6b3a12', '#d08a2c', '#f7d27a'], lip: '#cf6a5c',
+  };
+  CHARS.sumian = {
+    name: '木绵', long: false, braid: true, maid: true, seed: 2.2, outfit: 'maid', skin: '#fbe7df', skinSh: '#dcb0aa', line: '#4c3a46',
+    hair: ['#15161d', '#2c2f3b', '#7d87a0', '#1c1e27'], hairLine: '#0b0c11', iris: ['#27384a', '#6485a0', '#bcd6e2'], lip: '#b85d64',
+  };
+
+  // 另外两位的立绘参数与久世知遥同一格式；坐标按各自的立绘校准
+  for (const id of ['xinghe', 'sumian']) { const A = CHARS.xu.art; CHARS[id].art = { ...A, base: `assets/${id}/`, rig: JSON.parse(JSON.stringify(A.rig)) }; }
 
   function blinkAt(t, seed) {
     // 每 4 秒左右眨一次眼，偶尔连眨两次
@@ -253,6 +265,18 @@
     c.restore();
   }
 
+  // 侧辫：从耳后绕到肩前，一节一节
+  function braid(c, C, t) {
+    const n = 8; c.strokeStyle = C.hairLine; c.lineWidth = 2;
+    for (let i = 0; i < n; i++) {
+      const k = i / (n - 1), x = 78 + Math.sin(k * 2.4) * 16 + Math.sin(t * 1.1 + 2 - k) * 5 * k, y = 96 + i * 30, r = 23 - k * 7;
+      for (const s of [-1, 1]) { c.fillStyle = s < 0 ? C.hair[1] : C.hair[0]; c.beginPath(); c.ellipse(x + s * r * 0.42, y, r * 0.72, 21, s * 0.5, 0, TAU); c.fill(); c.stroke(); }
+      c.strokeStyle = C.hair[2]; c.globalAlpha = 0.35; c.beginPath(); c.moveTo(x - r * 0.6, y - 8); c.lineTo(x - r * 0.3, y + 6); c.stroke(); c.globalAlpha = 1; c.strokeStyle = C.hairLine;
+    }
+    const x = 78 + Math.sin(2.4) * 16 + Math.sin(t * 1.1 + 1) * 5, y = 96 + n * 30; c.fillStyle = '#f4f2f6'; c.beginPath(); c.moveTo(x, y - 8); c.lineTo(x - 22, y - 22); c.lineTo(x - 20, y + 8); c.lineTo(x, y - 4); c.lineTo(x + 20, y + 8); c.lineTo(x + 22, y - 22); c.closePath(); c.fill(); c.stroke();
+    longLock(c, x, y - 4, x - 2, y + 46, 3, 20, C.hair[1], C.hairLine);
+  }
+
   // 前臂画在衣服之前，保证手能放到胸前
   function forearms(c, C, t, pose, b) {
     if (!arms) return;
@@ -309,6 +333,7 @@
     c.beginPath(); c.moveTo(-60, 70); c.lineTo(60, 70); c.lineTo(40, 134); c.quadraticCurveTo(4, 166, -36, 128); c.fill(); c.restore();
   }
 
+  function star(c, x, y, r) { c.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, d = i % 2 ? r * 0.44 : r; c.lineTo(x + Math.cos(a) * d, y + Math.sin(a) * d); } c.closePath(); c.fill(); }
   // 衣料褶皱
   function folds(c, col) {
     c.strokeStyle = col; c.lineWidth = 2.2; c.lineCap = 'round';
@@ -331,7 +356,7 @@
       sym(c, () => { c.beginPath(); c.moveTo(0, 206); c.bezierCurveTo(20, 184, 48, 186, 46, 206); c.bezierCurveTo(48, 226, 20, 226, 0, 210); c.fill(); c.stroke(); c.beginPath(); c.moveTo(2, 212); c.quadraticCurveTo(20, 250, 16, 292); c.lineTo(32, 284); c.quadraticCurveTo(30, 240, 8, 210); c.closePath(); c.fill(); c.stroke(); });
       rr(c, -9, 199, 18, 19, 6); c.fill(); c.stroke();
     },
-    // 许知遥：米白针织衫，外搭灰紫色西装外套
+    // 久世知遥：米白针织衫，外搭灰紫色西装外套
     coat(c, C, b) {
       torso(c, '#f5efe9', '#8f7d86', b); c.strokeStyle = '#ded2cd'; c.lineWidth = 1.5;
       for (let x = -72; x <= 72; x += 12) { c.beginPath(); c.moveTo(x * 0.55, 196); c.bezierCurveTo(x, 270, x * 1.06, 350, x * 0.8, 520); c.lineTo(x, 700); c.stroke(); }
@@ -343,7 +368,37 @@
         c.beginPath(); c.moveTo(56, 176); c.lineTo(98, 224); c.lineTo(88, 250); c.lineTo(100, 268); c.lineTo(75, 396); c.bezierCurveTo(84, 320, 70, 250, 56, 176); c.closePath(); c.fillStyle = '#ada2b8'; c.fill(); c.stroke();
       });
     },
-    // 许知遥：清晨的浅色毛衣
+    // 鸣海星禾：自己设计的「占星骑士」
+    knight(c, C, b) {
+      torso(c, '#f6f7fb', '#4a5578', b); sleeve(c, '#eef0f7', '#c5cbde', '#4a5578', b);
+      sym(c, () => { c.fillStyle = '#2b3b66'; c.strokeStyle = '#17213f'; c.lineWidth = 2; c.beginPath(); c.moveTo(0, 246); c.lineTo(46, 216); c.lineTo(40, 700); c.lineTo(0, 700); c.closePath(); c.fill(); c.fillStyle = '#c7ccdb'; c.fillRect(38, 222, 5, 478); });
+      c.fillStyle = '#39466e'; c.fillRect(-98, 500, 196, 30); c.fillStyle = '#e4e8f2'; rr(c, -20, 494, 40, 42, 6); c.fill(); c.strokeStyle = '#4a5578'; c.stroke();
+      // 短斗篷
+      c.fillStyle = '#2f4170'; c.strokeStyle = '#17213f'; c.lineWidth = 2; c.beginPath(); c.moveTo(-42, 158); c.bezierCurveTo(-110, 178, -178, 206 - b, -196, 330); c.quadraticCurveTo(-120, 372, -30, 336); c.lineTo(0, 232); c.lineTo(30, 336); c.quadraticCurveTo(120, 372, 196, 330); c.bezierCurveTo(178, 206 - b, 110, 178, 42, 158); c.closePath(); c.fill(); c.stroke();
+      c.strokeStyle = '#d5dae8'; c.lineWidth = 4; c.beginPath(); c.moveTo(-190, 320); c.quadraticCurveTo(-120, 360, -34, 326); c.moveTo(190, 320); c.quadraticCurveTo(120, 360, 34, 326); c.stroke();
+      c.fillStyle = '#dfe4f2'; for (const [x, y, r] of [[-120, 262, 9], [-84, 300, 6], [-146, 300, 5], [118, 258, 7], [88, 302, 9], [150, 296, 5]]) star(c, x, y, r);
+      neck(c, C); sym(c, () => { c.fillStyle = '#f6f7fb'; c.strokeStyle = '#4a5578'; c.lineWidth = 2; c.beginPath(); c.moveTo(30, 122); c.lineTo(4, 208); c.lineTo(50, 206); c.lineTo(58, 160); c.closePath(); c.fill(); c.stroke(); });
+      c.fillStyle = '#eef1f8'; c.strokeStyle = '#7b86a8'; star(c, 0, 232, 25); c.stroke();
+      // 软尺
+      c.lineWidth = 11; c.strokeStyle = '#f0ce58'; c.beginPath(); c.moveTo(-46, 168); c.bezierCurveTo(-74, 260, -62, 360, -72, 440); c.moveTo(46, 168); c.bezierCurveTo(74, 260, 64, 330, 70, 398); c.stroke(); c.lineWidth = 1.5; c.strokeStyle = '#7d5f16'; for (let i = 0; i < 11; i++) { c.beginPath(); c.moveTo(-70 + Math.sin(i) * 2, 210 + i * 21); c.lineTo(-62, 210 + i * 21); c.stroke(); }
+    },
+    // 黑濑木绵：古典长款女仆装
+    maid(c, C, b) {
+      torso(c, '#23252f', '#0d0e13', b); sleeve(c, '#23252f', '#171820', '#0d0e13', b);
+      sym(c, () => {
+        c.fillStyle = '#ffffff'; c.strokeStyle = '#8b8f9f'; c.lineWidth = 1.8;
+        c.beginPath(); c.moveTo(0, 286); c.lineTo(66, 268); c.quadraticCurveTo(84, 400, 74, 508); c.lineTo(0, 508); c.closePath(); c.fill(); c.stroke();
+        for (let i = 0; i < 8; i++) { c.beginPath(); c.ellipse(76 + Math.sin(i / 7 * Math.PI) * 26 + (7 - i) * 3, 208 - b + i * 34, 19, 21, 0.3, 0, TAU); c.fill(); c.stroke(); }
+        c.beginPath(); c.moveTo(0, 520); c.lineTo(88, 520); c.quadraticCurveTo(126, 600, 122, 700); c.lineTo(0, 700); c.closePath(); c.fill(); c.stroke();
+        c.strokeStyle = '#d5d8e2'; for (const x of [28, 58, 88]) { c.beginPath(); c.moveTo(x * 0.8, 526); c.lineTo(x * 1.15, 700); c.stroke(); }
+      });
+      c.fillStyle = '#ffffff'; c.strokeStyle = '#8b8f9f'; rr(c, -90, 500, 180, 24, 5); c.fill(); c.stroke();
+      c.beginPath(); c.moveTo(-40, 126); c.quadraticCurveTo(0, 148, 40, 126); c.lineTo(46, 176); c.quadraticCurveTo(0, 206, -46, 176); c.closePath(); c.fill(); c.stroke();
+      sym(c, () => { c.beginPath(); c.moveTo(0, 190); c.quadraticCurveTo(50, 186, 70, 178); c.quadraticCurveTo(84, 214, 52, 238); c.quadraticCurveTo(20, 236, 0, 208); c.closePath(); c.fillStyle = '#ffffff'; c.fill(); c.stroke(); });
+      c.fillStyle = '#1b1c24'; c.strokeStyle = '#000'; sym(c, () => { c.beginPath(); c.moveTo(0, 206); c.bezierCurveTo(16, 190, 40, 192, 38, 206); c.bezierCurveTo(40, 222, 16, 222, 0, 210); c.fill(); c.beginPath(); c.moveTo(2, 210); c.lineTo(22, 268); c.lineTo(9, 272); c.closePath(); c.fill(); });
+      c.fillStyle = '#6f8fae'; c.beginPath(); c.ellipse(0, 208, 8, 9, 0, 0, TAU); c.fill();
+    },
+    // 久世知遥：清晨的浅色毛衣
     sweater(c, C, b) {
       neck(c, C); c.save(); c.beginPath(); c.rect(-200, 180, 400, 560); c.clip(); torso(c, '#dfe3ee', '#75799a', b); c.restore(); sleeve(c, '#d6dbe9', '#b9c0d6', '#75799a', b);
       c.strokeStyle = 'rgba(117,121,154,.35)'; c.lineWidth = 2; for (const y of [300, 350, 400, 450, 500, 550]) { c.beginPath(); for (let x = -84; x <= 84; x += 14) c.lineTo(x, y + (x / 14 & 1 ? 7 : -7)); c.stroke(); }
@@ -469,7 +524,9 @@
       c.fillStyle = C.hair[0]; c.beginPath(); c.ellipse(0, -14, 98, 122, 0, 0, TAU); c.fill();
     } else {
       c.fillStyle = C.hair[0]; c.beginPath(); c.ellipse(0, -18, 99, 118, 0, 0, TAU); c.fill();
-      if (C.bun) { // 低盘发
+      if (C.bob) {
+        for (const [x, x1, y1, w, ph] of [[-78, -104, 176, 62, 0], [78, 104, 172, 62, 1], [-46, -58, 188, 66, 2], [46, 60, 186, 66, 3]]) longLock(c, x, -60, x1 + sw(ph, 6), y1, 8, w, g, L);
+      } else if (C.braid) { /* 辫子垂在身前，见 hairFront */ } else if (C.bun) { // 低盘发
         c.fillStyle = g; c.strokeStyle = L; c.lineWidth = 2; c.beginPath(); c.ellipse(74, 88, 44, 38, -0.5, 0, TAU); c.fill(); c.stroke();
         c.strokeStyle = C.hair[2]; c.globalAlpha = 0.4; for (const r of [14, 24]) { c.beginPath(); c.ellipse(76, 88, r * 1.3, r, -0.5, 0.4, 4.6); c.stroke(); } c.globalAlpha = 1;
       } else {
@@ -494,7 +551,7 @@
     for (const [x0, y0, x1, y1, bend, w, ph] of f) shape.addPath(lock(c, x0 + o * 0.4, y0, x1 + o + sw(ph, 2.2), y1, bend, w, g, L));
     halo(c, C, shape, k);
     // 鬓发
-    const len = C.long ? 190 : C.bun ? 158 : (P.hair === 'down' ? 150 : 104);
+    const len = C.long ? 190 : C.bun ? 158 : C.bob ? 140 : (P.hair === 'down' ? 150 : 104);
     const gs = hairGrad(c, C);
     longLock(c, -92 + o * 0.3, -40, -92 + sw(7, 5), len, 6, 26, gs, L);
     longLock(c, 92 + o * 0.3, -40, 94 + sw(8, 5), len - 6, -6, 26, gs, L);
@@ -504,6 +561,12 @@
     const px = C.long ? 34 : -34;
     for (let i = -5; i <= 5; i++) { c.beginPath(); c.moveTo(px + i * 2, -152); c.quadraticCurveTo(px + i * 13, -138, px * 0.4 + i * 17, -88 + Math.abs(i) * 7); c.stroke(); }
     c.globalAlpha = 1;
+    if (C.clips) { c.fillStyle = '#f0c94f'; c.strokeStyle = '#8a6420'; c.lineWidth = 1.4; for (const [x, y] of [[74, -54], [84, -34]]) { c.save(); c.translate(x + o * 0.3, y); c.rotate(0.9); rr(c, -17, -4, 34, 8, 4); c.fill(); c.stroke(); c.restore(); } }
+    if (C.maid) { // 白色头饰
+      c.fillStyle = '#ffffff'; c.strokeStyle = '#8b8f9f'; c.lineWidth = 1.8;
+      for (let i = 0; i < 11; i++) { const a = Math.PI * (1.14 + 0.72 * i / 10); c.beginPath(); c.ellipse(k * 6 + Math.cos(a) * 112, -20 + Math.sin(a) * 142, 17, 14, a, 0, TAU); c.fill(); c.stroke(); }
+      c.strokeStyle = '#f4f4f8'; c.lineWidth = 15; c.beginPath(); c.ellipse(k * 6, -20, 106, 130, 0, Math.PI * 1.12, Math.PI * 1.88); c.stroke(); c.strokeStyle = '#23252e'; c.lineWidth = 3; c.beginPath(); c.ellipse(k * 6, -20, 104, 126, 0, Math.PI * 1.13, Math.PI * 1.87); c.stroke();
+    }
     if (C.flower) { // 栀子花发夹
       c.save(); c.translate(86 + o * 0.3, -62); c.fillStyle = '#fffdf6'; c.strokeStyle = '#cdbfa3'; c.lineWidth = 1.2;
       for (let i = 0; i < 6; i++) { c.save(); c.rotate(i * TAU / 6); c.beginPath(); c.ellipse(0, -11, 6.5, 11, 0, 0, TAU); c.fill(); c.stroke(); c.restore(); }
@@ -527,6 +590,7 @@
     c.save(); c.scale(0.92, 1); OUTFIT[P.outfit || C.outfit](c, C, breath); c.restore();
     const front = () => { c.save(); c.scale(0.92, 1); forearms(c, C, t, P.pose, breath); c.restore(); };
     if (P.pose !== 'mic') front();
+    if (C.braid) braid(c, C, t);
     head(() => {
       sym(c, () => { c.fillStyle = C.skin; c.strokeStyle = C.line; c.lineWidth = 2; c.beginPath(); c.ellipse(94, 22, 12, 23, 0.15, 0, TAU); c.fill(); c.stroke(); });
       facePath(c, k); c.fillStyle = C.skin; c.fill(); c.strokeStyle = C.line; c.lineWidth = 2.2; c.stroke();

@@ -29,10 +29,12 @@ for (const story of ['js/story.js', 'js/story-bookstore.js']) {
   ops.forEach((o, i) => need(seen.has(i), o, '这一行永远不会被执行'));
   Object.keys(w.GAME.endings).forEach(e => { if (!ends.has(e)) bad.push(`结局 ${e} 无法达成`); });
   assert.deepStrictEqual(bad, [], bad.join('\n'));
-  if (story.includes('bookstore')) {
-    vm.runInContext(read('js/voice-bookstore.js'), w); const V = w.GAME.voice.lines, said = new Set(ops.filter(o => o.op === 'say' && o.who === '许知遥').map(o => o.text));
-    said.forEach(t => { if (!V[t]) bad.push(`缺少日语台词：${t}`); }); Object.keys(V).forEach(t => { if (!said.has(t)) bad.push(`配音表里的台词已不在剧本中：${t}`); });
-    if (new Set(Object.values(V).map(v => v[0])).size !== Object.keys(V).length) bad.push('配音文件名有重复');
+  if (w.GAME.voiceBase) {
+    const seenId = {}, ids = Object.fromEntries(w.GAME.chars.map(c => [w.Art.CHARS[c].name, c]));
+    ops.filter(o => o.op === 'say' && ids[o.who]).forEach(o => {
+      need(o.ja && o.tone, o, '女主角台词缺少日语或语气'); if (!o.ja) return;
+      const v = w.Script.voiceId(ids[o.who], o.ja); need(!seenId[v] || seenId[v] === o.ja, o, '配音文件名冲突'); seenId[v] = o.ja;
+    });
   }
   w.GAME.chapters.forEach(([l]) => { if (!(l in labels)) bad.push(`章节 ${l} 不存在`); });
   assert.deepStrictEqual(bad, [], bad.join('\n'));

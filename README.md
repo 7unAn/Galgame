@@ -3,7 +3,7 @@
 两部原创简体中文视觉小说短篇，共用一个引擎：
 
 - **雨停之前**：打开 `index.html`
-- **夜航书店**：打开 `bookstore.html`。大四学生周述（22 岁）和在高中教语文的许知遥（32 岁），因为旧书页边的批注相识。两人都是成年人，从无师生关系。4 处选项，3 个结局，5 组动态 CG
+- **夜航书店**：打开 `bookstore.html`。舞台是虚构的日本北国小城「冬灯市」。大四学生汐见朔也（22 岁）搬进旧书店楼上的下宿，和三位成年女性相遇：高中国语老师久世知遥（32 岁）、玩 cos 的服装设计大四生鸣海星禾（22 岁）、喫茶店女仆长黑濑木绵（26 岁）。4 个结局，9 组动态 CG
 
 ## 雨停之前
 
@@ -57,10 +57,10 @@
 
 ## 图片立绘与日语语音（只放在本机）
 
-《夜航书店》支持图片立绘和逐句语音。文件不存在时，游戏会自动改用代码绘制的人物，并且不播放人声。这两个文件夹已写进 `.gitignore`，不会上传到公开仓库：
+《夜航书店》支持图片立绘和逐句语音。文件不存在时，游戏会自动改用代码绘制的人物，并且不播放人声。这些文件夹已写进 `.gitignore`，不会上传到公开仓库：
 
-- `assets/xu/`：1024×1536 透明背景的 `normal` `closed` `smile` `shy` `surprise` `laugh` `tender` `tease` `sad` `serious`，以及口型 `talk1` `talk2`（都是 PNG）。放好后运行 `python3 tools/pack-art.py` 打包，立绘就会转头、呼吸、眨眼、动嘴，头发和耳环带物理摆动。动作参数在 `js/art.js` 的 `CHARS.xu.art.rig`
-- `assets/voice/xu/`：`xu01.mp3` 到 `xu53.mp3`，日语台词和语气见 `js/voice-bookstore.js`
+- `assets/xu/` `assets/xinghe/` `assets/sumian/`：三位女主角的立绘，1024×1536 透明背景的 `normal` `closed` `smile` `shy` `surprise` `laugh` `tender` `tease` `sad` `serious`，以及口型 `talk1` `talk2`（都是 PNG）。放好后运行 `python3 tools/pack-art.py` 打包，立绘就会转头、呼吸、眨眼、动嘴，头发和耳环带物理摆动。动作参数在 `js/art.js` 的 `CHARS.xu.art.rig`
+- `assets/voice/<角色>/`：逐句日语语音。日语台词和语气写在剧本里（`中文 ‖ 日语 ‖ 语气`），运行 `node tools/voice-lines.js` 可导出全部台词和对应文件名
 
 ## 文件
 

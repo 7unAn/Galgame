@@ -1,6 +1,8 @@
 /* 剧本解析与检查，浏览器和测试共用。 */
 (function (root) {
   'use strict';
+  // 配音文件名：角色 id 加台词哈希，改动日语台词后会自动对应新文件
+  const voiceId = (id, ja) => { let h = 5381; for (let i = 0; i < ja.length; i++) h = (h * 33 ^ ja.charCodeAt(i)) >>> 0; return id + '-' + h.toString(36); };
   function parse(src) {
     const ops = [], labels = {}, errors = [];
     src.split(/\r?\n/).forEach((raw, n) => {
@@ -13,9 +15,10 @@
         if (last && last.op === 'choice' && last.end === line - 1) { last.list.push(c); last.end = line; } else ops.push({ op: 'choice', list: [c], line, end: line }); return;
       }
       m = s.match(/^([^：（(「」，。！？…]{1,8})(?:\((\w+)\))?：(.+)$/);
-      ops.push(m ? { op: 'say', who: m[1], expr: m[2], text: m[3], line } : { op: 'say', who: '', text: s, line });
+      const part = m ? m[3].split(/\s*‖\s*/) : [];
+      ops.push(m ? { op: 'say', who: m[1], expr: m[2], text: part[0], ja: part[1], tone: part[2], line } : { op: 'say', who: '', text: s, line });
     });
     return { ops, labels, errors };
   }
-  root.Script = { parse, COND: /^(\w+)>=(\d+)$/ };
+  root.Script = { parse, voiceId, COND: /^(\w+)>=(\d+)$/ };
 })(typeof window === 'undefined' ? globalThis : window);
