@@ -19,7 +19,7 @@
       <button data-act="new">开始游戏</button><button data-act="continue">继续游戏</button><button data-act="load">读取存档</button>
       <button data-act="chapters">章节选择</button><button data-act="gallery">CG 与人物鉴赏</button><button data-act="config">设置</button>
     </nav>
-    <p id="loading">正在载入画面，第一次打开要多等几秒……</p>
+    <p id="loading">正在载入画面 <b>0 / 6</b>，第一次打开要多等几秒……</p>
     <small>本作登场角色均为成年人，故事与人物纯属虚构</small>
   </section>
   <section id="play" hidden>
@@ -36,6 +36,11 @@
   <section id="panel" class="screen" hidden><header><h2></h2><button data-act="close">返回</button></header><div id="body"></div></section>
   <div id="toast"></div>
 </div>
+<script>
+  // 图片包比较大，每载入一个就更新进度
+  let packs = 0;
+  document.addEventListener('load', e => { if (/\/pack2?\.js$/.test(e.target.src || '')) document.querySelector('#loading b').textContent = `${++packs} / 6`; }, true);
+</script>
 <script src="js/art.js"></script>
 <script src="assets/xu/pack.js"></script>
 <script src="assets/xinghe/pack.js"></script>

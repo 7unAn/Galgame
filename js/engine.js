@@ -12,7 +12,7 @@
   const conf = Object.assign({ text: 40, auto: 1800, bgm: 0.6, se: 0.7, voice: 0.9, skipAll: false }, store.get('conf', {}));
   const prog = Object.assign({ cg: {}, end: {}, ch: {}, read: {} }, store.get('prog', {}));
   const saveProg = () => store.set('prog', prog);
-  const hash = s => { let h = 5381; for (let i = 0; i < s.length; i++) h = (h * 33 ^ s.charCodeAt(i)) >>> 0; return h.toString(36); };
+  const hash = s => { let h = 5381; for (let i = 0; i < s.length; i++) h = (h * 33 ^ s.charCodeAt(i)) >>> 0; return h.toString(36); }, EDITION = hash(GAME.story); // 剧本版本，存档用
 
   let mode = 'title', S = null, line = null, waiting = null, auto = false, skip = false, ctrl = false, busy = false, runId = 0, log = [], autoAt = 0;
   const fresh = () => ({ pc: 0, wear: {}, bg: 'black', cg: null, chars: [], bgm: null, vars: { lin: 0, gu: 0 }, title: '' });
@@ -85,7 +85,7 @@
       S.pc++; const r = COMMANDS[o.op](o.args, o.rest); if (r && r.then && (await r) === 'stop') { if (token === runId) toTitle(); return; }
     }
   }
-  const snapshot = () => JSON.parse(JSON.stringify({ S, log: log.slice(-80), text: line ? line.full : '', time: Date.now() }));
+  const snapshot = () => JSON.parse(JSON.stringify({ S, log: log.slice(-80), text: line ? line.full : '', time: Date.now(), edition: EDITION }));
   const voices = {}; for (const o of ops) if (o.ja) voices[o.who + o.text] = GAME.voiceBase + byName[o.who] + '/' + Script.voiceId(byName[o.who], o.ja) + '.mp3';
   // env.js 里登记了配好音的台词；没登记的句子不去读取，方便分批配音
   const voiceOf = (who, text) => { const v = voices[who + text], E = window.VOICE_ENV; return v && (!E || E[v.split('/').pop().slice(0, -4)]) ? v : null; };
@@ -135,7 +135,16 @@
   function enter() { mode = 'play'; viewer = null; $('#title').hidden = true; $('#viewer').hidden = true; $('#play').hidden = false; $('#play').classList.remove('clean'); closePanel(); $('#card').classList.remove('on'); $('#black').style.opacity = 0; }
   function start(label) { S = fresh(); log = []; auto = skip = false; bar(); enter(); if (label === 'start') Sound.play(null); else prime(label); go(label); run(); }
   function prime(label) { const p = GAME.primes[label]; if (p) { S.bg = p[0]; S.bgm = p[1]; Sound.play(p[1]); } }
-  function restore(d) { if (!d) return; S = JSON.parse(JSON.stringify(d.S)); log = d.log.slice(); auto = skip = false; bar(); if (ops[S.pc] && ops[S.pc].op === 'say') log.pop(); enter(); fadeT = 1; cgT = 99; Sound.play(S.bgm); run(); }
+  // 剧本改过以后，旧存档里的行号会对不上，改按台词原文找回最近的位置；找不到时返回 -1
+  function locate(d) {
+    if (d.edition === EDITION) return d.S.pc;
+    const last = d.log[d.log.length - 1], text = d.text || (last && last[1]), spots = ops.map((o, i) => i).filter(i => ops[i].op === 'say' && ops[i].text === text);
+    return spots.length ? spots.reduce((a, b) => (Math.abs(b - d.S.pc) < Math.abs(a - d.S.pc) ? b : a)) : -1;
+  }
+  function restore(d) {
+    if (!d) return; const pc = locate(d); if (pc < 0) return toast('剧本更新过，这个存档对不上了，请用章节选择继续');
+    S = JSON.parse(JSON.stringify(d.S)); S.pc = pc; log = d.log.slice(); auto = skip = false; bar(); if (ops[S.pc] && ops[S.pc].op === 'say') log.pop(); enter(); fadeT = 1; cgT = 99; Sound.play(S.bgm); run();
+  }
   function toTitle() { Sound.Voice.stop(); runId++; busy = false; line = null; waiting = null; S = null; auto = skip = false; bar(); mode = 'title'; $('#play').hidden = true; $('#title').hidden = false; closePanel(); Sound.play(GAME.titleBgm); refreshTitle(); }
   function refreshTitle() { $('#title [data-act=continue]').disabled = !store.get('auto', null); }
   function bar() { $('#bar [data-act=auto]').classList.toggle('on', auto); $('#bar [data-act=skip]').classList.toggle('on', skip); }

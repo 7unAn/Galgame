@@ -3,7 +3,7 @@
 两部原创简体中文视觉小说短篇，共用一个引擎：
 
 - **雨停之前**：打开 `index.html`
-- **夜航书店**：打开 `bookstore.html`。舞台是虚构的日本北国小城「冬灯市」。大四学生汐见朔也（22 岁）搬进旧书店楼上的下宿，和三位成年女性相遇：高中国语老师久世知遥（32 岁）、玩 cos 的服装设计大四生鸣海星禾（22 岁）、喫茶店女仆长黑濑木绵（26 岁）。4 个结局，9 组动态 CG
+- **夜航书店**：打开 `bookstore.html`。舞台是虚构的日本北国小城「冬灯市」。大四学生汐见朔也（22 岁）搬进旧书店楼上的下宿，和三位成年女性相遇：高中国语老师久世知遥（32 岁）、玩 cos 的服装设计大四生鸣海星禾（22 岁）、喫茶店女仆长黑濑木绵（26 岁）。265 句台词，4 个结局，10 组动态 CG；鉴赏里可以逐个看三位角色的 18 种表情
 
 ## 雨停之前
 
@@ -30,7 +30,7 @@
 | `林栀夏(smile)：台词` | 台词，括号里是表情，可省略 |
 | `# 标签` | 段落名，供跳转使用 |
 | `* 选项文字 -> 标签 \| lin+1` | 选项；竖线后是好感变化，可省略 |
-| `@bg harbor` | 换背景：harbor studio studio_day lounge bridge bridge_day deck pier bookshop street tram workshop room room_day gallery black |
+| `@bg harbor` | 换背景：harbor studio studio_day lounge bridge bridge_day deck pier bookshop street tram workshop room room_day gallery atelier cafe cafe_day stage shrine kotatsu black |
 | `@wear gu rain` | 换装：林栀夏 knit blouse，顾澜 uniform casual rain，`default` 恢复 |
 | `@cg radio 1` / `@cg off` | 显示 CG 的某个差分（从 0 开始）/ 关闭 |
 | `@show gu smile 390` / `@hide all` | 显示立绘（表情、横坐标）/ 隐藏 |
@@ -38,7 +38,7 @@
 | `@if lin>=4 标签` / `@jump 标签` | 条件跳转 / 跳转 |
 | `@title 主标题\|副标题` / `@fade` / `@ending lin` | 章节卡 / 淡出 / 结局 |
 
-表情：normal smile laugh serious shy sad surprise tease tender closed。
+表情：normal smile laugh serious shy sad surprise tease tender closed。《夜航书店》另有 pout（鼓脸）jito（半眯眼）dizzy（转圈眼）dot（豆豆眼）bliss（幸福）proud（得意）panic（慌张）teary（泪汪汪）。
 
 改完后可运行 `node tests/check-story.js`，它会检查标签、素材名、走不到的段落和无法达成的结局。
 
@@ -57,11 +57,15 @@
 
 ## 图片立绘与日语语音（只放在本机）
 
-《夜航书店》支持图片立绘和逐句语音。文件不存在时，游戏会自动改用代码绘制的人物，并且不播放人声。这些文件夹已写进 `.gitignore`，不会上传到公开仓库：
+《夜航书店》支持图片立绘、背景、CG 和逐句语音。文件不存在时，游戏会自动改用代码绘制的画面，并且不播放人声。这些文件夹已写进 `.gitignore`，不会上传到公开仓库：
 
-- `assets/xu/` `assets/xinghe/` `assets/sumian/`：三位女主角的立绘，1024×1536 透明背景的 `normal` `closed` `smile` `shy` `surprise` `laugh` `tender` `tease` `sad` `serious`，以及口型 `talk1` `talk2`（都是 PNG）。放好后运行 `python3 tools/pack-art.py` 打包，立绘就会转头、呼吸、眨眼、动嘴，头发和耳环带物理摆动。动作参数在 `js/art.js` 的 `CHARS.xu.art.rig`
-- `assets/voice/<角色>/`：逐句日语语音。日语台词和语气写在剧本里（`中文 ‖ 日语 ‖ 语气`），运行 `node tools/voice-lines.js` 可导出全部台词和对应文件名
+- `assets/xu/` `assets/xinghe/` `assets/sumian/`：三位女主角的立绘，透明背景的 PNG，宽高比 2:3。文件名就是表情名，另有口型 `talk1` `talk2`；至少要有 `normal`，缺少的表情会用相近的代替
+- `assets/bg/`：背景，文件名就是背景名，例如 `bookshop.png`
+- `assets/cg/`：CG，命名为 `编号-差分号.png`，例如 `page-0.png`；闭眼和张嘴的版本加 `-closed`、`-talk`
+- `assets/voice/<角色>/`：逐句日语语音（mp3）。日语台词和语气写在剧本里（`中文 ‖ 日语 ‖ 语气`），运行 `node tools/voice-lines.js` 可导出全部台词和对应文件名，配好后运行 `python3 tools/voice-env.py`，口型就会跟着声音开合
+
+放好图片后运行 `python3 tools/pack-art.py` 打包，画里的人物就会转头、呼吸、眨眼、动嘴，头发、耳环和衣摆带物理摆动。立绘的动作参数在 `js/art.js` 的 `CHARS.*.art`，CG 的动作参数和灯光、飘雪、热气的位置在 `js/cg-art.js`。
 
 ## 文件
 
-`js/art.js` 人物绘制，`js/scenes.js` 背景与 CG，`js/rig.js` 图片立绘的动作系统，`js/custom-cg.js` 自定义素材，`js/audio.js` 声音，`js/engine.js` 主程序。
+`js/art.js` 人物绘制，`js/scenes.js` 背景与 CG，`js/rig.js` 图片的动作系统，`js/cg-art.js` 图片 CG 的参数，`js/custom-cg.js` 自定义素材，`js/audio.js` 声音，`js/script.js` 剧本解析，`js/engine.js` 主程序。
