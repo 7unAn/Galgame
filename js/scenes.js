@@ -137,10 +137,11 @@
   function person(c, id, P, t, x, y, s, light, marks) {
     const l = layerCv.getContext('2d'), u = mood(id, P.expr, t), [ax, ay] = act(P.expr, u, t);
     l.setTransform(Q, 0, 0, Q, 0, 0); l.globalCompositeOperation = 'source-over'; l.globalAlpha = 1; l.clearRect(0, 0, W, H);
-    if (!(Art.CHARS[id].art && portrait(l, id, P, t, x + ax * s, y + ay * s, s))) { l.save(); l.translate(x + ax * s, y + ay * s); l.scale(s, s); Art.draw(l, id, P, t); l.restore(); }
+    const drawn = Art.CHARS[id].art && portrait(l, id, Array.isArray(light) ? { ...P, tone: light } : P, t, x + ax * s, y + ay * s, s);
+    if (!drawn) { l.save(); l.translate(x + ax * s, y + ay * s); l.scale(s, s); Art.draw(l, id, P, t); l.restore(); }
     // 全身由上到下渐暗，让人物有体积感
-    l.globalCompositeOperation = 'source-atop'; l.fillStyle = vgrad(l, [[0, 'rgba(24,20,48,0)'], [1, 'rgba(24,20,48,.3)']], y + 150 * s, y + 620 * s); l.fillRect(0, 0, W, H); l.globalCompositeOperation = 'source-over';
-    if (light) { l.globalCompositeOperation = 'source-atop'; light(l); l.globalCompositeOperation = 'source-over'; l.globalAlpha = 1; }
+    l.globalCompositeOperation = 'source-atop'; l.fillStyle = vgrad(l, [[0, 'rgba(24,20,48,0)'], [1, `rgba(24,20,48,${drawn ? 0.18 : 0.3})`]], y + 150 * s, y + 620 * s); l.fillRect(0, 0, W, H); l.globalCompositeOperation = 'source-over';
+    if (light && light.call) { l.globalCompositeOperation = 'source-atop'; light(l); l.globalCompositeOperation = 'source-over'; l.globalAlpha = 1; }
     if (P.dim) { l.globalCompositeOperation = 'source-atop'; l.fillStyle = `rgba(26,26,58,${0.17 * P.dim})`; l.fillRect(0, 0, W, H); l.globalCompositeOperation = 'source-over'; }
     c.drawImage(layerCv, 0, 0, W, H);
     if (marks) mark(c, P.expr, u, x + ax * s, y + ay * s, s, t);
@@ -527,18 +528,38 @@
   });
 
   // ---------- 图片版背景与 CG ----------
-  // 各背景的动态效果，坐标按 1280×720；snow 是能看到雪的区域（省略表示全画面），glow 是灯，steam 是热气
-  const FX = Object.assign({ street: { snow: null }, shrine: { snow: null }, stage: { snow: null, confetti: 1 } }, window.BG_FX || {});
-  function cover(c, im, t, zoom = 1.03) { // 铺满画面并极缓慢地漂移
-    const k = Math.max(W / im.naturalWidth, H / im.naturalHeight) * zoom, w = im.naturalWidth * k, h = im.naturalHeight * k;
-    c.imageSmoothingQuality = 'high'; c.drawImage(im, (W - w) / 2 + Math.sin(t * 0.09) * (w - W) * 0.4, (H - h) / 2 + Math.sin(t * 0.07 + 1) * (h - H) * 0.4, w, h);
+  // 各背景的动态效果写在 js/cg-art.js 的 BG_FX 和 CG_FX，坐标按 1280×720：
+  // snow 是能看到雪的窗户 [[左, 上, 右, 下], ...]，null 表示在室外；glow 是灯 [x, y, 半径, 颜色]；twinkle 是会闪的小灯；steam 是热气 [x, y, 大小]；
+  // motes 浮尘；confetti 彩纸；tone 站在这里的人物受到的环境光颜色；sweep 车窗外掠过的光；shake 车厢的轻微颠簸
+  const FX = window.BG_FX || {};
+  // 铺满画面并极缓慢地漂移，返回图片所在的位置
+  function cover(c, im, t, zoom = 1.03, dy = 0) {
+    const k = Math.max(W / im.naturalWidth, H / im.naturalHeight) * zoom, w = im.naturalWidth * k, h = im.naturalHeight * k, x = (W - w) / 2 + Math.sin(t * 0.09) * (w - W) * 0.4, y = (H - h) / 2 + Math.sin(t * 0.07 + 1) * (h - H) * 0.4 + dy;
+    c.imageSmoothingQuality = 'high'; c.drawImage(im, x, y, w, h); return { im, x, y, w, h };
   }
-  function effects(c, F, t) {
-    if (!F) return;
-    if (F.snow !== undefined) { const areas = F.snow || [[[0, 0], [W, 0], [W, H], [0, H]]]; c.save(); if (F.snow) { c.beginPath(); for (const poly of areas) { poly.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.closePath(); } c.clip(); } flakes(c, t, !F.snow); c.restore(); }
+  const bump = t => Math.sin(t * 6.3) * 0.7 + Math.sin(t * 2.1) * 1.1 + Math.max(0, Math.sin(t * 0.9)) ** 24 * 3;
+  // 窗外的雪只落在玻璃上：从图里找出窗口范围内偏蓝的像素，窗框、人物和家具不会被盖住
+  const panes = new Map();
+  function glass(im, areas) {
+    if (!panes.has(im)) {
+      const w = 836, h = Math.round(w * im.naturalHeight / im.naturalWidth), cv = canvas(w, h), c = cv.getContext('2d'), k = w / W;
+      c.beginPath(); for (const [x0, y0, x1, y1] of areas) c.rect(x0 * k, y0 * k, (x1 - x0) * k, (y1 - y0) * k); c.clip(); c.drawImage(im, 0, 0, w, h);
+      const d = c.getImageData(0, 0, w, h), p = d.data; for (let i = 0; i < p.length; i += 4) p[i + 3] = p[i + 3] ? Math.max(0, Math.min(255, (p[i + 2] - p[i] * 1.12 - 6) * 8)) : 0; c.putImageData(d, 0, 0); panes.set(im, cv);
+    }
+    return panes.get(im);
+  }
+  function effects(c, F, t, at) {
+    if (!F) return; c.save(); if (at) { c.translate(at.x, at.y); c.scale(at.w / W, at.w / W); }
+    if (F.snow === null) flakes(c, t, true);
+    else if (F.snow && at) {
+      const l = layerCv.getContext('2d'); l.setTransform(Q, 0, 0, Q, 0, 0); l.globalCompositeOperation = 'source-over'; l.globalAlpha = 1; l.clearRect(0, 0, W, H); flakes(l, t, false);
+      l.globalCompositeOperation = 'destination-in'; l.drawImage(glass(at.im, F.snow), 0, 0, W, at.h * W / at.w); l.globalCompositeOperation = 'source-over'; c.drawImage(layerCv, 0, 0, W, H);
+    }
     for (const [x, y, r, col] of F.glow || []) glow(c, x, y, r, col || 'rgba(255,205,140,.4)', 0.55 * flicker(t + x));
-    for (const [x, y, k] of F.steam || []) steam(c, x, y, t, k || 1);
-    if (F.motes) dust(c, t); if (F.confetti) confetti(c, t);
+    (F.twinkle || []).forEach(([x, y, r], i) => glow(c, x, y, r || 26, 'rgba(255,226,160,.75)', 0.25 + 0.6 * Math.max(0, Math.sin(t * (0.7 + (i % 5) * 0.23) + i * 2.4)) ** 2));
+    for (const [x, y, k] of F.steam || []) vapor(c, x, y, t, k || 1);
+    if (F.sweep) { const x = ((t * 330) % 2600) - 600, g = c.createLinearGradient(x, 0, x + 420, 120); g.addColorStop(0, 'rgba(255,240,214,0)'); g.addColorStop(0.5, 'rgba(255,240,214,.13)'); g.addColorStop(1, 'rgba(255,240,214,0)'); c.globalCompositeOperation = 'lighter'; c.fillStyle = g; c.fillRect(-20, -20, W + 40, H + 40); c.globalCompositeOperation = 'source-over'; }
+    if (F.motes) dust(c, t); if (F.confetti) confetti(c, t); c.restore();
   }
   // 柔边的雪：远处细密而慢，近处大而虚；只在室外才有近景
   const puff = () => still('puff', c => { const g = c.createRadialGradient(40, 40, 0, 40, 40, 40); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.45, 'rgba(255,255,255,.75)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, 80, 80); });
@@ -550,9 +571,11 @@
     }
     c.restore();
   }
+  // 热气：一团团往上飘，变大，散开
+  function vapor(c, x, y, t, s) { const im = puff(), k = im.width / W; c.save(); for (let i = 0; i < 10; i++) { const u = (t * 0.15 + i / 10) % 1, r = (6 + u * 26) * s, X = x + Math.sin(t * 0.8 + i * 1.7 + u * 4) * 11 * s * (0.25 + u), Y = y - u * 118 * s; c.globalAlpha = 0.17 * Math.sin(u * Math.PI); c.drawImage(im, 0, 0, 80 * k, 80 * k, X - r, Y - r, r * 2, r * 2); } c.restore(); }
   function dust(c, t) { const im = puff(), k = im.width / W; c.save(); for (let i = 0; i < 30; i++) { const [a, b, z] = drops[i + 90], u = (t * 0.022 + a) % 1, r = 1.2 + z * 1.9; c.globalAlpha = Math.sin(u * Math.PI) * (0.18 + z * 0.3); c.drawImage(im, 0, 0, 80 * k, 80 * k, b * W + Math.sin(t * 0.4 + i) * 24 - r, H * 0.95 - u * H * 0.9 - r, r * 2, r * 2); } c.restore(); }
   function confetti(c, t) { for (let i = 0; i < 40; i++) { const [a, b, z] = drops[i + 60], y = ((b * 760 + t * (40 + z * 60)) % 760) - 20; c.save(); c.translate(a * W + Math.sin(t + i) * 26, y); c.rotate(t * 2 + i); c.fillStyle = ['#ffe39a', '#dfe6ff', '#ffc2cf'][i % 3]; c.globalAlpha = 0.8; c.fillRect(-4, -2, 8, 4); c.restore(); } }
-  function drawBG(c, id, t) { const im = picture('bg', id); if (im) { cover(c, im, t); effects(c, FX[id], t); } else (BG[id] || BG.black).draw(c, t); }
+  function drawBG(c, id, t) { const im = picture('bg', id), F = FX[id]; if (im) effects(c, F, t, cover(c, im, t, 1.03, F && F.shake ? bump(t) : 0)); else (BG[id] || BG.black).draw(c, t); }
 
   // 没有专门画的 CG 时，用背景画加立绘合成，不混用代码画的人物
   const STAGING = {
@@ -561,28 +584,31 @@
   };
   function blurred(id) { const im = picture('bg', id); return still('blur/' + id, c => { const a = canvas(W / 5, H / 5), b = a.getContext('2d'); b.imageSmoothingQuality = 'high'; b.drawImage(im, 0, 0, a.width, a.height); c.imageSmoothingQuality = 'high'; c.drawImage(a, -W * 0.09, -H * 0.12, W * 1.18, H * 1.18); }); }
   function staged(c, id, v, t) {
-    const [bg, lead, x, s] = STAGING[id], who = lead === 'each' ? v.char : lead, L = BG[bg].light, one = (k, P, X, S) => person(c, k, P, t, X, 236 + (S - 0.9) * 150, S, L, true);
+    const [bg, lead, x, s] = STAGING[id], who = lead === 'each' ? v.char : lead, L = ambient(who || 'xu', bg), one = (k, P, X, S) => person(c, k, { ...P, talk: v.speaker === undefined ? P.talk : v.speaker === k ? 1 : 0 }, t, X, 236 + (S - 0.9) * 150, S, L, true);
     c.drawImage(blurred(bg), 0, 0, W, H);
     if (who) one(who, v, x, v.near ? s * 1.22 : s); else { one('xinghe', { expr: v.a[0], turn: 0.4 }, 285, 0.86); one('sumian', { expr: v.a[2], turn: -0.4 }, 995, 0.86); one('xu', { expr: v.a[1] }, 640, 0.92); }
-    effects(c, { ...FX[bg], glow: null, steam: id === 'latte' || id === 'hotpot' ? [[600, 700, 1.6], [690, 700, 1.4]] : null, motes: id === 'page' || id === 'press' || id === 'fitting' ? [640, 330] : null }, t);
+    effects(c, { ...FX[bg], snow: (FX[bg] || {}).snow === null ? null : undefined, glow: null, twinkle: null, steam: id === 'latte' || id === 'hotpot' ? [[600, 700, 1.6], [690, 700, 1.4]] : null, motes: id === 'page' || id === 'press' || id === 'fitting' ? [640, 330] : null }, t);
   }
   // 专门画的 CG：整张插画用动作系统动起来，坐标写在 js/cg-art.js
   function painted(c, id, vi, v, t) {
-    const key = `${id}-${vi}`, im = picture('cg', key), R = (window.CG_ART || {})[key]; if (!im) return false;
-    const k = Math.max(W / im.naturalWidth, H / im.naturalHeight), w = im.naturalWidth * k, h = im.naturalHeight * k, place = { x: (W - w) / 2, y: (H - h) / 2, u: w / 1672 }, shut = picture('cg', key + '-closed') || im, open = picture('cg', key + '-talk') || im;
-    const out = R && window.Rig && Rig.render('cg/' + key, { swing: [], scene: true, size: 1672, ...R }, { face: im, shut, half: open, open }, voiced({ talk: v.talk, wind: v.wind }), t, place);
-    c.imageSmoothingQuality = 'high'; if (!out) c.drawImage(im, place.x, place.y, w, h); if (out) c.drawImage(out, 0, 0, W, H);
-    const F = (window.CG_FX || {})[id]; effects(c, F || (id === 'snow' || id.startsWith('shrine') ? { snow: null } : id === 'stage' ? { snow: null, confetti: 1 } : { motes: [640, 330] }), t); return true;
+    const key = `${id}-${vi}`, im = picture('cg', key), R = (window.CG_ART || {})[key], fx = window.CG_FX || {}, F = fx[key] || fx[id] || { motes: 1 }; if (!im) return false;
+    const k = Math.max(W / im.naturalWidth, H / im.naturalHeight) * (F.shake ? 1.012 : 1), w = im.naturalWidth * k, h = im.naturalHeight * k, place = { x: (W - w) / 2, y: (H - h) / 2 + (F.shake ? bump(t) : 0), u: w / 1672 }, shut = picture('cg', key + '-closed') || im, open = picture('cg', key + '-talk') || im;
+    const out = R && window.Rig && Rig.render('cg/' + key, { swing: [], scene: true, size: 1672, ...R }, { face: im, shut, half: open, open }, voiced({ talk: v.talk, wind: v.wind, speaker: v.speaker }), t, place);
+    c.imageSmoothingQuality = 'high'; if (out) c.drawImage(out, 0, 0, W, H); else c.drawImage(im, place.x, place.y, w, h);
+    effects(c, F, t, { im, x: place.x, y: place.y, w, h }); return true;
   }
-  function drawCG(c, id, vi, t, camT = null, talk) {
-    const g = CG[id]; let v = g.variants[vi] || g.variants[0]; if (talk !== undefined) v = { ...v, talk }; const pic = !g.custom && picture('cg', `${id}-${vi}`), S = STAGING[id];
+  /** speaker 是正在说话的角色 id，没有人说话时为 null，鉴赏时省略 */
+  function drawCG(c, id, vi, t, camT = null, speaker) {
+    const g = CG[id]; let v = g.variants[vi] || g.variants[0]; if (speaker !== undefined) v = { ...v, talk: speaker && speaker === (v.char || g.char) ? 1 : 0, speaker }; const pic = !g.custom && picture('cg', `${id}-${vi}`), S = STAGING[id];
     c.save(); c.beginPath(); c.rect(0, 0, W, H); c.clip();
     if (camT !== null && g.camera) { const [a, b, d] = g.camera; pic || (S && picture('bg', S[0])) ? cam(c, camT, [W / 2, H / 2 + (a[1] - H / 2) * 0.3, 1.0 + (a[2] - 1) * 0.3], [W / 2, H / 2 + (b[1] - H / 2) * 0.3, 1.0 + (b[2] - 1) * 0.3], d) : cam(c, camT, a, b, d); }
     if (!(pic && painted(c, id, vi, v, t))) { if (S && picture('bg', S[0]) && (S[1] ? [S[1]] : ['xu', 'xinghe', 'sumian']).every(k => face(k === 'each' ? v.char : k, 'normal'))) staged(c, id, v, t); else g.draw(c, t, v); }
     c.restore();
   }
+  // 图片立绘按环境光的颜色整体染色；代码画的立绘用各背景自带的叠色
+  const ambient = (id, bg) => (Art.CHARS[id].art && pack(id) && (FX[bg] || {}).tone) || (BG[bg] || BG.black).light;
   function drawSprite(c, id, P, t, x, bgId, alpha) {
-    const light = (BG[bgId] || BG.black).light; c.save(); c.globalAlpha = alpha; person(c, id, P, t, x, 236, 0.9, light, true); c.restore();
+    const light = ambient(id, bgId); c.save(); c.globalAlpha = alpha; person(c, id, P, t, x, 236, 0.9, light, true); c.restore();
   }
   window.Scenes = { preload, warm, setQuality, picture, W, H, BG, CG, drawBG, drawCG, drawSprite, ease };
 })();

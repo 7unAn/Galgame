@@ -61,7 +61,7 @@
   const instead = { tender: 'smile', laugh: 'smile', tease: 'smile', sad: 'normal', serious: 'normal', talk1: 'normal', talk2: 'surprise', pout: 'serious', jito: 'tease', dizzy: 'surprise', dot: 'surprise', bliss: 'laugh', proud: 'tease', panic: 'shy', teary: 'sad' };
   CHARS.xu.art = { base: 'assets/xu/', cx: 490, eyeY: 381, unit: 0.833, instead, rig: {
     size: 1024,
-    face: { cx: 495, cy: 350, rx: 190, ry: 200 }, neck: [545, 562], waist: 1010, eyes: [[428, 394, 38, 21, -0.21], [546, 369, 38, 21, -0.21]], mouth: [458, 436, 94, 68], seed: 0.8, motion: { speed: 0.92, yaw: 0.9, nod: 1, roll: 1.1 },
+    face: { cx: 495, cy: 350, rx: 190, ry: 200 }, neck: [545, 562], waist: 1010, eyes: [[428, 394, 38, 21, -0.21], [546, 369, 38, 21, -0.21]], mouth: [505, 470, 64, 43, -0.12], seed: 0.8, motion: { speed: 0.92, yaw: 0.9, nod: 1, roll: 1.1 },
     swing: [
       { root: [350, 335], tip: [376, 592], width: 34, stiff: 40, damp: 3.6, max: 15, gain: 1, idle: 1.6 },
       { root: [330, 350], tip: [316, 482], width: 18, stiff: 62, damp: 4.6, max: 10, gain: 0.8, idle: 1.3 },
@@ -76,7 +76,7 @@
   } };
   CHARS.xinghe.art = { base: 'assets/xinghe/', cx: 502, eyeY: 349, unit: 0.81, instead, rig: {
     size: 1024,
-    face: { cx: 505, cy: 325, rx: 185, ry: 190 }, neck: [530, 520], waist: 985, eyes: [[444, 358, 38, 20, -0.17], [556, 339, 38, 20, -0.17]], mouth: [474, 402, 90, 62], seed: 1.6, motion: { speed: 1.18, yaw: 1.35, nod: 1.3, roll: 1.3 },
+    face: { cx: 505, cy: 325, rx: 185, ry: 190 }, neck: [530, 520], waist: 985, eyes: [[444, 358, 38, 20, -0.17], [556, 339, 38, 20, -0.17]], mouth: [519, 433, 62, 41, -0.12], seed: 1.6, motion: { speed: 1.18, yaw: 1.35, nod: 1.3, roll: 1.3 },
     swing: [
       { root: [372, 330], tip: [372, 515], width: 42, stiff: 48, damp: 4, max: 13, gain: 1, idle: 1.4 },
       { root: [652, 330], tip: [652, 515], width: 38, stiff: 52, damp: 4.2, max: 13, gain: 1, idle: 1.4 },
@@ -90,7 +90,7 @@
   } };
   CHARS.sumian.art = { base: 'assets/sumian/', cx: 515, eyeY: 272, unit: 0.79, instead, rig: {
     size: 1024,
-    face: { cx: 515, cy: 240, rx: 175, ry: 190 }, neck: [522, 440], waist: 900, eyes: [[458, 276, 37, 18, -0.08], [573, 269, 37, 18, -0.08]], mouth: [480, 330, 86, 58], seed: 2.2, motion: { speed: 0.85, yaw: 0.5, nod: 0.6, roll: 0.45, breath: 0.85 },
+    face: { cx: 515, cy: 240, rx: 175, ry: 190 }, neck: [522, 440], waist: 900, eyes: [[458, 276, 37, 18, -0.08], [573, 269, 37, 18, -0.08]], mouth: [523, 359, 60, 38, -0.06], seed: 2.2, motion: { speed: 0.85, yaw: 0.5, nod: 0.6, roll: 0.45, breath: 0.85 },
     swing: [
       { root: [405, 480], tip: [430, 1040], width: 62, stiff: 22, damp: 4, max: 9, gain: 0.7, on: 'body', idle: 0.8 },
       { root: [622, 270], tip: [616, 408], width: 20, stiff: 60, damp: 4.5, max: 8, gain: 0.8, idle: 1 },

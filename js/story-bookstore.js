@@ -366,6 +366,7 @@
   window.GAME = {
     key: 'night-bookstore:', story, titleBgm: 'snow',
     chars: ['xu', 'xinghe', 'sumian'], voices: ['秦老板'], voiceBase: 'assets/voice/', colors: { xu: '#dcbfe6', xinghe: '#ffd07a', sumian: '#a9cdea' },
+    actors: { xu: ['bookshop', 'room', 'workshop', 'street', 'shrine'], xinghe: ['atelier', 'stage', 'shrine'], sumian: ['cafe', 'cafe_day', 'shrine'] }, // 人物鉴赏里可以换的背景
     cgs: ['hotpot', 'page', 'snow', 'morning', 'tram', 'press', 'fitting', 'stage', 'latte', 'shrine'],
     poses: { xu: { shy: 'chest', surprise: 'chest', serious: 'cross' }, xinghe: { shy: 'chest', tease: 'cross' }, sumian: { shy: 'chest', sad: 'chest', surprise: 'chest' } },
     chapters: [['start', '雪夜，搬家'], ['xu_1', '久世知遥 · 第四十七页'], ['xu_end', '久世知遥 · 平安夜'], ['xinghe_1', '鸣海星禾 · 占星骑士'], ['xinghe_end', '鸣海星禾 · 雪灯祭'], ['sumian_1', '黑濑木绵 · 白昼打烊之后'], ['sumian_end', '黑濑木绵 · 第零条'], ['end_friend', '四个人的平安夜']],

@@ -32,12 +32,14 @@
     if (viewer) {
       if (viewer.playing) { viewer.t += dt * viewer.speed; viewer.cam += dt * viewer.speed; }
       const z = viewer.zoom, mx = W / 2 * (1 - 1 / z), my = H / 2 * (1 - 1 / z); viewer.x = Math.max(-mx, Math.min(mx, viewer.x)); viewer.y = Math.max(-my, Math.min(my, viewer.y));
-      ctx.save(); ctx.translate(W / 2, H / 2); ctx.scale(z, z); ctx.translate(-W / 2 + viewer.x, -H / 2 + viewer.y); Scenes.drawCG(ctx, viewer.id, viewer.v, viewer.t, viewer.cam); ctx.restore();
+      ctx.save(); ctx.translate(W / 2, H / 2); ctx.scale(z, z); ctx.translate(-W / 2 + viewer.x, -H / 2 + viewer.y);
+      if (viewer.char) { const bg = GAME.actors[viewer.char][viewer.bg]; Scenes.drawBG(ctx, bg, viewer.t); Scenes.drawSprite(ctx, viewer.char, { expr: viewer.v, talk: viewer.talk ? 1 : 0 }, viewer.t, W / 2, bg, 1); } else Scenes.drawCG(ctx, viewer.id, viewer.v, viewer.t, viewer.cam);
+      ctx.restore();
     } else if (mode === 'title') {
       GAME.title(ctx, now);
     } else if (S) {
       const speaking = line && (line.shown < line.full.length || Sound.Voice.busy()) ? byName[line.who] : null; bgT += dt; cgT += dt;
-      if (S.cg) Scenes.drawCG(ctx, S.cg[0], S.cg[1], now, cgT, speaking && speaking === ((CG[S.cg[0]].variants[S.cg[1]] || {}).char || CG[S.cg[0]].char) ? 1 : 0);
+      if (S.cg) Scenes.drawCG(ctx, S.cg[0], S.cg[1], now, cgT, speaking || null);
       else {
         Scenes.drawBG(ctx, S.bg, now);
         // 说话的人画在最前面，其他人稍微压暗；换位置时滑过去
@@ -155,15 +157,20 @@
       if (open && !o.custom) { c.scale(0.3, 0.3); Scenes.drawCG(c, id, got[0], 1); } else { c.fillStyle = '#1b2a47'; c.fillRect(0, 0, 384, 216); if (open) { c.fillStyle = '#ffc67d'; c.font = '20px sans-serif'; c.textAlign = 'center'; c.fillText('自定义素材', 192, 114); } }
       b.prepend(cv); g.append(b);
     }
+    const cast = el('div', 'grid'); for (const id in GAME.actors || {}) { const b = tile(Art.CHARS[id].name, `${Object.keys(FACES).length} 种表情，可以换背景、看说话的样子`, () => meet(id)), cv = el('canvas'), c = cv.getContext('2d'); cv.width = 384; cv.height = 216; c.scale(0.3, 0.3); Scenes.drawBG(c, GAME.actors[id][0], 1); Scenes.drawSprite(c, id, { expr: 'smile' }, 1, W / 2, GAME.actors[id][0], 1); b.prepend(cv); cast.append(b); }
     const n = el('p', 'keys', '结局'), e = el('div', 'grid'); for (const id in ENDINGS) { const x = ENDINGS[id]; e.append(tile(prog.end[id] ? `「${x.name}」` : '尚未达成', prog.end[id] ? x.who : `提示：${x.hint}`, null, true)); }
-    panel('CG 鉴赏', g, n, e);
+    panel('CG 鉴赏', ...(cast.children.length ? [el('p', 'keys', '人物表情'), cast, el('p', 'keys', '剧情 CG')] : []), g, n, e);
   }
-  function view(id, got) {
-    viewer = { id, v: got[0], t: 0, cam: 0, playing: true, speed: 1, zoom: 1, x: 0, y: 0 }; Object.assign(CustomCG.ctl, { playing: true, speed: 1 });
-    $('#vtitle').textContent = CG[id].title; $('#vspeed').value = 1; $('#vspeedv').textContent = '1×'; $('#vzoom').value = 1; $('#viewer [data-act=vplay]').textContent = '暂停';
-    const draw = () => $('#vvars').replaceChildren(...got.map(i => { const b = el('button', i === viewer.v ? 'on' : '', CG[id].variants[i].name || `差分 ${i + 1}`); b.onclick = () => { transition(); viewer.v = i; draw(); }; return b; })); draw();
+  // 表情的显示名称，人物鉴赏用
+  const FACES = { normal: '平常', smile: '微笑', tender: '温柔', laugh: '大笑', shy: '害羞', tease: '调侃', serious: '认真', surprise: '惊讶', sad: '难过', closed: '闭眼', pout: '鼓脸', jito: '半眯眼', dizzy: '转圈眼', dot: '豆豆眼', bliss: '幸福', proud: '得意', panic: '慌张', teary: '泪汪汪' };
+  // list 是可以切换的差分：[[值, 名称], ...]
+  function show(what, title, list) {
+    viewer = { v: list[0][0], t: 0, cam: 0, playing: true, speed: 1, zoom: 1, x: 0, y: 0, ...what }; Object.assign(CustomCG.ctl, { playing: true, speed: 1 });
+    $('#vtitle').textContent = title; $('#vspeed').value = 1; $('#vspeedv').textContent = '1×'; $('#vzoom').value = 1; $('#viewer [data-act=vplay]').textContent = '暂停'; $('#viewer').classList.toggle('actor', !!viewer.char);
+    const draw = () => $('#vvars').replaceChildren(...list.map(([k, name]) => { const b = el('button', k === viewer.v ? 'on' : '', name); b.onclick = () => { if (viewer.char) react(viewer.v, k); else transition(); viewer.v = k; draw(); }; return b; })); draw();
     closePanel(); $('#title').hidden = true; $('#viewer').hidden = false; $('#viewer').classList.remove('clean');
   }
+  const view = (id, got) => show({ id }, CG[id].title, got.map(i => [i, CG[id].variants[i].name || `差分 ${i + 1}`])), meet = id => show({ char: id, bg: 0, talk: false }, Art.CHARS[id].name, Object.entries(FACES));
   function chapters() { const g = el('div', 'grid'); for (const [id, name] of CHAPTERS) { const ok = prog.ch[id]; g.append(tile(ok ? name : '未到达', '', () => start(id), !ok)); } panel('章节选择', g); }
   function config() {
     const range = (name, key, min, max, step, show) => { const r = el('label', 'row', ''), i = el('input'), v = el('span', '', show(conf[key])); Object.assign(i, { type: 'range', min, max, step }); i.value = conf[key]; i.oninput = () => { conf[key] = Number(i.value); v.textContent = show(conf[key]); store.set('conf', conf); Sound.setVol({ bgm: conf.bgm, se: conf.se, voice: conf.voice }); }; r.append(el('span', '', name), i, v); return r; };
@@ -180,7 +187,7 @@
     qsave() { if (busy) return toast('演出结束后再存档'); toast(store.set('quick', snapshot()) ? '已快速存档' : '存档失败：浏览器禁止了本地存储'); },
     qload() { const d = store.get('quick', null); d ? restore(d) : toast('还没有快速存档'); },
     auto() { auto = !auto; skip = false; bar(); }, skip() { skip = !skip; auto = false; bar(); }, hide() { $('#play').classList.add('clean'); }, title() { confirmTwice('title', '再点一次返回标题（进度已自动保存）', toTitle); },
-    vplay() { viewer.playing = !viewer.playing; CustomCG.ctl.playing = viewer.playing; $('#viewer [data-act=vplay]').textContent = viewer.playing ? '暂停' : '播放'; }, vcam() { viewer.cam = 0; }, vhide() { $('#viewer').classList.add('clean'); },
+    vplay() { viewer.playing = !viewer.playing; CustomCG.ctl.playing = viewer.playing; $('#viewer [data-act=vplay]').textContent = viewer.playing ? '暂停' : '播放'; }, vcam() { viewer.cam = 0; }, vtalk() { viewer.talk = !viewer.talk; $('#viewer [data-act=vtalk]').classList.toggle('on', viewer.talk); }, vbg() { transition(); viewer.bg = (viewer.bg + 1) % GAME.actors[viewer.char].length; }, vhide() { $('#viewer').classList.add('clean'); },
     vback() { viewer = null; Object.assign(CustomCG.ctl, { playing: true, speed: 1 }); $('#viewer').hidden = true; $('#title').hidden = false; gallery(); },
   };
   document.addEventListener('click', e => { Sound.init(); const b = e.target.closest('[data-act]'); if (b && !b.disabled) { Sound.se('click'); b.blur(); ACT[b.dataset.act](); } });
