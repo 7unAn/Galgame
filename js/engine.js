@@ -178,7 +178,7 @@
       if (open && !o.custom) { c.scale(0.3, 0.3); Scenes.drawCG(c, id, got[0], 1); } else { c.fillStyle = '#1b2a47'; c.fillRect(0, 0, 384, 216); if (open) { c.fillStyle = '#ffc67d'; c.font = '20px sans-serif'; c.textAlign = 'center'; c.fillText('自定义素材', 192, 114); } }
       b.prepend(cv); g.append(b);
     }
-    const cast = el('div', 'grid'); for (const id in GAME.actors || {}) { const b = tile(Art.CHARS[id].name, `${Object.keys(FACES).length} 种表情，可以换背景、看说话的样子`, () => meet(id)), cv = el('canvas'), c = cv.getContext('2d'); cv.width = 384; cv.height = 216; c.scale(0.3, 0.3); Scenes.drawBG(c, GAME.actors[id][0], 1); Scenes.drawSprite(c, id, { expr: 'smile' }, 1, W / 2, GAME.actors[id][0], 1); b.prepend(cv); cast.append(b); }
+    const cast = el('div', 'grid'); for (const id in GAME.actors || {}) { const b = tile(Art.CHARS[id].name, `${Object.keys(FACES).length} 种表情，可以换衣服、换背景、看说话的样子`, () => meet(id)), cv = el('canvas'), c = cv.getContext('2d'); cv.width = 384; cv.height = 216; c.scale(0.3, 0.3); Scenes.drawBG(c, GAME.actors[id][0], 1); Scenes.drawSprite(c, id, { expr: 'smile' }, 1, W / 2, GAME.actors[id][0], 1); b.prepend(cv); cast.append(b); }
     const n = el('p', 'keys', '结局'), e = el('div', 'grid'); for (const id in ENDINGS) { const x = ENDINGS[id]; e.append(tile(prog.end[id] ? `「${x.name}」` : '尚未达成', prog.end[id] ? x.who : `提示：${x.hint}`, null, true)); }
     panel('CG 鉴赏', ...(cast.children.length ? [el('p', 'keys', '人物表情'), cast, el('p', 'keys', '剧情 CG')] : []), g, n, e);
   }
@@ -213,7 +213,7 @@
     new: () => start('start'), continue: () => restore(store.get('auto', null)), load: () => slots(false), save: () => { if (busy) return toast('演出结束后再存档'); slots(true); }, chapters, gallery, config, close: closePanel, log: showLog,
     qsave() { if (busy) return toast('演出结束后再存档'); toast(store.set('quick', snapshot()) ? '已快速存档' : '存档失败：浏览器禁止了本地存储'); },
     qload() { const d = store.get('quick', null); d ? restore(d) : toast('还没有快速存档'); },
-    auto() { auto = !auto; skip = false; bar(); }, skip() { skip = !skip; auto = false; bar(); }, hide() { $('#play').classList.add('clean'); }, title() { confirmTwice('title', '再点一次返回标题（进度已自动保存）', toTitle); },
+    auto() { auto = !auto; skip = false; bar(); }, skip() { skip = !skip; auto = false; bar(); }, turn() { conf.turned = !conf.turned; store.set('conf', conf); fit(); }, hide() { $('#play').classList.add('clean'); }, title() { confirmTwice('title', '再点一次返回标题（进度已自动保存）', toTitle); },
     vplay() { viewer.playing = !viewer.playing; CustomCG.ctl.playing = viewer.playing; $('#viewer [data-act=vplay]').textContent = viewer.playing ? '暂停' : '播放'; }, vcam() { viewer.cam = 0; }, vtalk() { viewer.talk = !viewer.talk; $('#viewer [data-act=vtalk]').classList.toggle('on', viewer.talk); }, vbg() { transition(); viewer.bg = (viewer.bg + 1) % GAME.actors[viewer.char].length; },
     vwear() { const w = wardrobe(viewer.char); transition(); viewer.wear = w[(w.indexOf(viewer.wear) + 1) % w.length]; viewer.draw(); }, vhide() { $('#viewer').classList.add('clean'); },
     vback() { viewer = null; Object.assign(CustomCG.ctl, { playing: true, speed: 1 }); $('#viewer').hidden = true; $('#title').hidden = false; gallery(); },
@@ -224,9 +224,9 @@
   $('#stage').addEventListener('wheel', e => { if (viewer) { viewer.zoom = Math.max(1, Math.min(2.5, viewer.zoom - e.deltaY * 0.001)); $('#vzoom').value = viewer.zoom; } else if (mode === 'play' && $('#panel').hidden && e.deltaY < 0) showLog(); }, { passive: true });
   $('#vspeed').oninput = e => { viewer.speed = CustomCG.ctl.speed = Number(e.target.value); $('#vspeedv').textContent = viewer.speed + '×'; };
   $('#vzoom').oninput = e => { viewer.zoom = Number(e.target.value); };
-  let scale = 1, drag = null;
+  let scale = 1, turned = false, drag = null;
   $('#viewer').addEventListener('pointerdown', e => { if (!e.target.closest('.vbar')) drag = [e.clientX, e.clientY, 0]; });
-  window.addEventListener('pointermove', e => { if (!drag || !viewer) return; const dx = e.clientX - drag[0], dy = e.clientY - drag[1]; viewer.x += dx / scale / viewer.zoom; viewer.y += dy / scale / viewer.zoom; drag = [e.clientX, e.clientY, drag[2] + Math.abs(dx) + Math.abs(dy)]; });
+  window.addEventListener('pointermove', e => { if (!drag || !viewer) return; const dx = e.clientX - drag[0], dy = e.clientY - drag[1]; viewer.x += (turned ? dy : dx) / scale / viewer.zoom; viewer.y += (turned ? -dx : dy) / scale / viewer.zoom; drag = [e.clientX, e.clientY, drag[2] + Math.abs(dx) + Math.abs(dy)]; });
   window.addEventListener('pointerup', () => { if (drag && drag[2] < 6) $('#viewer').classList.remove('clean'); drag = null; });
   window.addEventListener('keydown', e => {
     if (e.key === 'Control') ctrl = true; if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
@@ -235,7 +235,11 @@
     if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); Sound.init(); advance(); } else if (e.key === 'a') ACT.auto(); else if (e.key === 'h') $('#play').classList.toggle('clean'); else if (e.key === 'l') showLog();
   });
   window.addEventListener('keyup', e => { if (e.key === 'Control') ctrl = false; }); window.addEventListener('blur', () => { ctrl = false; });
-  function fit() { scale = Math.min(innerWidth / W, innerHeight / H); quality(conf.hd === false ? 1 : scale * (window.devicePixelRatio || 1)); $('#stage').style.transform = `scale(${scale}) translate(-50%, -50%)`; }
+  // 竖着拿手机时可以把整个画面转 90 度；画面显示得小的时候，文字放大一些
+  function fit() {
+    const { clientWidth: w, clientHeight: h } = document.documentElement, upright = w < 760 && h > w; turned = !!conf.turned && upright; scale = turned ? Math.min(h / W, w / H) : Math.min(w / W, h / H);
+    quality(conf.hd === false ? 1 : scale * (window.devicePixelRatio || 1)); $('#stage').style.transform = `${turned ? 'rotate(90deg) ' : ''}scale(${scale}) translate(-50%, -50%)`; document.body.classList.toggle('upright', upright); document.body.classList.toggle('small', scale < 0.62);
+  }
   window.addEventListener('resize', fit); fit();
   Sound.setVol({ bgm: conf.bgm, se: conf.se, voice: conf.voice }); Sound.play(GAME.titleBgm); refreshTitle(); if (CustomCG.errors.length) toast(CustomCG.errors[0]);
   Scenes.preload().then(() => { const tip = $('#loading'); if (tip) tip.remove(); requestAnimationFrame(paint); });

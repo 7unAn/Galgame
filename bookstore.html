@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1">
 <title>夜航书店</title>
 <meta name="claude:search" content="原创简体中文视觉小说（galgame）短篇，带实时动态 CG。雪国小城的旧书店楼上，大四男生和三位成年女房客的平安夜恋爱故事。读者阅读剧情、做选择，通向四个结局，可存读档并鉴赏 CG。">
 <link rel="icon" href="data:,">
@@ -36,6 +36,7 @@
   <section id="panel" class="screen" hidden><header><h2></h2><button data-act="close">返回</button></header><div id="body"></div></section>
   <div id="toast"></div>
 </div>
+<button id="turn" data-act="turn">旋转画面</button>
 <script>
   // 图片包比较大，每载入一个就更新进度；标题出来以后才载入的，到了就补上
   let packs = 0;
