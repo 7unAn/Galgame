@@ -16,7 +16,9 @@
   const hash = s => { let h = 5381; for (let i = 0; i < s.length; i++) h = (h * 33 ^ s.charCodeAt(i)) >>> 0; return h.toString(36); };
 
   let mode = 'title', S = null, line = null, waiting = null, auto = false, skip = false, ctrl = false, busy = false, runId = 0, log = [], autoAt = 0;
-  const fresh = () => ({ pc: 0, bg: 'black', cg: null, chars: [], bgm: null, vars: { lin: 0, gu: 0 }, title: '' });
+  // 表情对应的默认手势；穿雨衣和衬衫时另有安排
+  const POSES = { lin: { shy: 'chest', tender: 'chest', surprise: 'chest' }, gu: { serious: 'cross', tease: 'cross' } };
+  const fresh = () => ({ pc: 0, wear: {}, bg: 'black', cg: null, chars: [], bgm: null, vars: { lin: 0, gu: 0 }, title: '' });
 
   // ---------- 画面 ----------
   const ctx = $('#view').getContext('2d'), prev = document.createElement('canvas'); prev.width = W; prev.height = H;
@@ -37,7 +39,7 @@
       if (S.cg) Scenes.drawCG(ctx, S.cg[0], S.cg[1], now, cgT, speaking && speaking === CG[S.cg[0]].char ? 1 : 0);
       else {
         Scenes.drawBG(ctx, S.bg, now);
-        for (const ch of S.chars) { ch.a = Math.min(1, (ch.a || 0) + dt * 3.5); Scenes.drawSprite(ctx, ch.id, { expr: ch.expr, talk: speaking === ch.id ? 1 : 0, turn: (W / 2 - ch.x) / 1100 }, now, ch.x, S.bg, ch.a); }
+        for (const ch of S.chars) { ch.a = Math.min(1, (ch.a || 0) + dt * 3.5); Scenes.drawSprite(ctx, ch.id, { expr: ch.expr, pose: POSES[ch.id][ch.expr], outfit: (S.wear || {})[ch.id], talk: speaking === ch.id ? 1 : 0, turn: (W / 2 - ch.x) / 1100 }, now, ch.x, S.bg, ch.a); }
       }
     }
     if (fadeT < 1) { ctx.globalAlpha = 1 - Scenes.ease(fadeT); ctx.drawImage(prev, 0, 0); ctx.globalAlpha = 1; }
@@ -52,6 +54,7 @@
     bg(a) { if (S.bg !== a[0] || S.cg) transition(); S.bg = a[0]; S.cg = null; },
     cg(a) { if (a[0] === 'off') { transition(); S.cg = null; } else setCG(a[0], Number(a[1] || 0)); },
     show(a) { const old = S.chars.find(c => c.id === a[0]); if (old) { old.expr = a[1]; if (a[2]) old.x = Number(a[2]); } else S.chars.push({ id: a[0], expr: a[1] || 'normal', x: Number(a[2] || 640) }); },
+    wear(a) { S.wear = Object.assign({}, S.wear, { [a[0]]: a[1] === 'default' ? undefined : a[1] }); },
     hide(a) { if (S.chars.length) transition(); S.chars = a[0] === 'all' ? [] : S.chars.filter(c => c.id !== a[0]); },
     bgm(a) { S.bgm = a[0]; Sound.play(a[0]); }, se(a) { if (!skipping()) Sound.se(a[0]); },
     jump(a) { go(a[0]); },

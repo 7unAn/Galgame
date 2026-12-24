@@ -61,18 +61,23 @@ window.STORY = String.raw`
 # n1_gu
 @hide all
 @bgm sea
+@wear gu rain
 @bg harbor
 @show gu serious
+她已经换上了一件明黄色的雨衣，在黑夜里像一盏会走路的灯。
 顾澜(serious)：抓这头，绕两圈，脚别站在绳圈里！
 雨横着打过来。我照她说的做，掌心火辣辣地疼，但那根比手腕还粗的缆绳，总算一寸寸绷紧了。
 顾澜(surprise)：……你还真拉得住。
 我：开盘机一台四十公斤。我搬过三楼。
 顾澜(smile)：难怪。
 她拉过我的手，借着路灯看掌心的红痕，眉头皱了一下，从兜里掏出一卷胶布。
-顾澜(shy)：别动。修东西的手，磨坏了我可赔不起。
+@cg tape 0
+顾澜：别动。修东西的手，磨坏了我可赔不起。
 她缠得很认真，指尖冰凉。我忽然发觉，她喊了半夜，声音已经哑了。
+@cg tape 1
 我：你平时也这么照顾乘客？
-顾澜(tease)：平时乘客也不帮我拉缆绳。
+@cg tape 2
+顾澜：平时乘客也不帮我拉缆绳。
 @jump day2
 
 # n1_lin
@@ -92,8 +97,9 @@ window.STORY = String.raw`
 # day2
 @hide all
 @fade
+@wear gu default
 @bgm warm
-@bg studio
+@bg studio_day
 @title 第二天|台风「白鹭」距临汐港 90 公里
 第二天，岛上的商店全都钉上了木板。
 中午，顾澜拎着一口锅进了广播站，锅里是一整条鱼。
@@ -101,23 +107,28 @@ window.STORY = String.raw`
 @show lin surprise 890
 林栀夏(surprise)：你把录音间当厨房？
 顾澜(smile)：船上厨房晃，鱼汤会洒。你这儿稳。
-林栀夏(tease)：我这儿有价值六位数的话筒。
-顾澜(tease)：那它今天有福气，能闻见鱼汤。
+@cg soup 0
+林栀夏：我这儿有价值六位数的话筒。
+顾澜：那它今天有福气，能闻见鱼汤。
+@cg soup 1
 她俩认识了二十多年，斗嘴像呼吸一样自然。我端着碗坐在中间，感觉自己是一张被迫参赛的网。
-林栀夏(smile)：沈师傅，风停以后，你就走了？
+@cg soup 2
+林栀夏：沈师傅，风停以后，你就走了？
 我：下一站在北边，有座钟楼的报时唱片要修。
-顾澜(normal)：总在路上，不累？
+顾澜：总在路上，不累？
 这个问题我通常用玩笑糊弄过去。但汤很热，外面的风很大，屋里两个人都在认真等答案。
 * 「累。所以我喜欢听别人家里的声音。」 -> d2_a | lin+1
 * 「累。所以我喜欢坐船，不用自己掌舵。」 -> d2_b | gu+1
 
 # d2_a
+@cg off
 林栀夏(tender)：……那你今晚来听我的节目吧。不是站在门口，是坐在里面。
 顾澜(tease)：哟。那把椅子我申请了三年都没批。
 林栀夏(shy)：你会打呼噜！
 @jump night2
 
 # d2_b
+@cg off
 顾澜(surprise)：……
 顾澜(shy)：这话你要是对别的船长说，我会不高兴。
 林栀夏(tease)：顾澜，你耳朵红了。汤太烫？
@@ -208,14 +219,19 @@ window.STORY = String.raw`
 @fade
 @title 第三天|台风「白鹭」过境
 @bgm warm
-@bg studio
+@wear lin blouse
+@bg studio_day
 醒来的时候，我身上盖着一件墨绿色的长开衫，空气里有咖啡味。
-@show lin shy
-林栀夏(shy)：早。你……你说梦话。
+@cg coffee 0
+林栀夏：早。你……你说梦话。
 我：我说什么了？
-林栀夏(tease)：你说「磁头要用酒精擦」。昨晚那么浪漫，你梦里只有磁头。
+@cg coffee 1
+林栀夏：你说「磁头要用酒精擦」。昨晚那么浪漫，你梦里只有磁头。
 我：那台机器的磁头确实……
-林栀夏(laugh)：闭嘴，喝咖啡！
+@cg coffee 2
+林栀夏：闭嘴，喝咖啡！
+@cg off
+@show lin smile
 那天下午，新皮带装好了。开盘机沉沉地转起来，像一颗重新开始跳的心。
 我们没有放那盘带子。她说，要等风停。
 傍晚，她坐在我身边，把耳机分给我一半。
@@ -234,6 +250,7 @@ window.STORY = String.raw`
 # end_lin
 @hide all
 @fade
+@wear lin default
 @bgm dawn
 @bg studio
 第四天凌晨五点四十分，风停了。
@@ -329,15 +346,19 @@ window.STORY = String.raw`
 @fade
 @title 第三天|台风「白鹭」过境
 @bgm warm
-@bg bridge
+@wear gu casual
+@bg bridge_day
 第三天，台风从岛的正上方经过。我们被困在内湾，哪里也去不了，也哪里都不想去。
 @show gu shy
 顾澜(shy)：你睡相不错。没踢人，也没抢被子。
 我：你倒是半夜坐起来喊了一声「左满舵」。
 顾澜(serious)：……这件事不许写进航海日志。
 白天，我替她修好了坏了两年的船内广播。她拿起话筒，清了清嗓子，对着空无一人的客舱说：
-顾澜(smile)：各位乘客请注意。本船今日载客一人。船长对他，非常满意。
+@cg handset 0
+顾澜：各位乘客请注意。本船今日载客一人。船长对他，非常满意。
+@cg handset 1
 喇叭里回荡着她自己的声音。她听完，把脸埋进了臂弯里。
+@cg off
 傍晚，雨小了一些。她靠着舵轮，没有看我。
 顾澜(normal)：风停了，第一班船就能送你去北边。我亲自开。
 顾澜(sad)：你想让我开快一点，还是慢一点？
@@ -384,6 +405,8 @@ window.STORY = String.raw`
 # end_solo
 @hide all
 @fade
+@wear lin default
+@wear gu default
 @bgm dawn
 @bg pier
 @title 第四天|风停了

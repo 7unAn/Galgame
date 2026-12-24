@@ -6,7 +6,7 @@ const canvas = () => ({ getContext: () => ({}) });
 const w = { document: { createElement: canvas }, console }; w.window = w; vm.createContext(w);
 for (const f of ['js/art.js', 'js/scenes.js', 'js/audio.js', 'js/script.js', 'js/story.js']) vm.runInContext(read(f), w, { filename: f });
 const { ops, labels, errors } = w.Script.parse(w.STORY), bad = [...errors], need = (ok, o, msg) => { if (!ok) bad.push(`第 ${o.line} 行：${msg}`); };
-const names = Object.values(w.Art.CHARS).map(c => c.name), known = ['bg', 'cg', 'show', 'hide', 'bgm', 'se', 'jump', 'if', 'fade', 'title', 'ending'];
+const names = Object.values(w.Art.CHARS).map(c => c.name), known = ['bg', 'cg', 'show', 'wear', 'hide', 'bgm', 'se', 'jump', 'if', 'fade', 'title', 'ending'];
 for (const o of ops) {
   if (o.op === 'say') { if (o.expr) need(w.Art.EXPR[o.expr] && names.includes(o.who), o, `表情 ${o.expr} 或角色 ${o.who} 不存在`); else need(!o.who || o.who === '我' || names.includes(o.who), o, `未知说话人 ${o.who}`); }
   else if (o.op === 'choice') o.list.forEach(c => need(c.to in labels, o, `标签 ${c.to} 不存在`));
@@ -15,6 +15,7 @@ for (const o of ops) {
     if (o.op === 'bg') need(w.Scenes.BG[a], o, `背景 ${a} 不存在`);
     if (o.op === 'cg' && a !== 'off') need(w.Scenes.CG[a] && w.Scenes.CG[a].variants[b || 0], o, `CG ${a} ${b} 不存在`);
     if (o.op === 'show') need(w.Art.CHARS[a] && w.Art.EXPR[b], o, `立绘 ${a} ${b} 不存在`);
+    if (o.op === 'wear') need(w.Art.CHARS[a] && (b === 'default' || w.Art.OUTFIT[b]), o, `服装 ${a} ${b} 不存在`);
     if (o.op === 'bgm') need(w.Sound.BGM_IDS.includes(a), o, `音乐 ${a} 不存在`);
     if (o.op === 'se') need(w.Sound.SE_IDS.includes(a), o, `音效 ${a} 不存在`);
     if (o.op === 'jump') need(a in labels, o, `标签 ${a} 不存在`);

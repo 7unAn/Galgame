@@ -74,8 +74,17 @@
     const l = layerCv.getContext('2d');
     l.setTransform(1, 0, 0, 1, 0, 0); l.globalCompositeOperation = 'source-over'; l.globalAlpha = 1; l.clearRect(0, 0, W, H);
     l.save(); l.translate(x, y); l.scale(s, s); Art.draw(l, id, P, t); l.restore();
+    // 全身由上到下渐暗，让人物有体积感
+    l.globalCompositeOperation = 'source-atop'; l.fillStyle = vgrad(l, [[0, 'rgba(24,20,48,0)'], [1, 'rgba(24,20,48,.3)']], y + 150 * s, y + 620 * s); l.fillRect(0, 0, W, H); l.globalCompositeOperation = 'source-over';
     if (light) { l.globalCompositeOperation = 'source-atop'; light(l); l.globalCompositeOperation = 'source-over'; l.globalAlpha = 1; }
     c.drawImage(layerCv, 0, 0);
+  }
+  // 白天的海景窗：灰蓝色的雨天
+  function dayWindow(c, x, y, w, h) {
+    rect(c, x, y, w, h, vgrad(c, [[0, '#8ea6ba'], [0.62, '#c9d5dc'], [0.63, '#6f8b9d'], [1, '#547083']], y, y + h));
+    c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip(); const q = rnd(14);
+    for (let i = 0; i < 12; i++) { c.fillStyle = `rgba(235,241,245,${0.15 + q() * 0.2})`; c.beginPath(); c.ellipse(x + q() * w, y + q() * h * 0.45, 60 + q() * 70, 16 + q() * 16, 0, 0, TAU); c.fill(); }
+    c.restore();
   }
   const tint = (col, a, mode) => l => { if (mode) l.globalCompositeOperation = mode; l.globalAlpha = a; l.fillStyle = col; l.fillRect(0, 0, W, H); };
   // 叠加混合会改变透明度，因此用 source-atop 的渐变模拟侧光与暗部
@@ -116,6 +125,16 @@
       rain(c, t, 90, 0.1, 0.3, k => k.rect(477, 97, 466, 286)); glassDrops(c, t, 477, 97, 466, 286);
       onAir(c, 120, 66, t); glow(c, 1130, 60, 420, 'rgba(255,180,105,.4)', 0.8);
     } },
+    studio_day: { name: '临汐广播·白天', light: tint('#dbe6ee', 0.05), draw(c, t) {
+      c.drawImage(still('studio_day', c => {
+        rect(c, 0, 0, W, H, vgrad(c, [[0, '#8a7770'], [1, '#a88b79']]));
+        for (let y = 0; y < 9; y++) for (let x = 0; x < 6; x++) rect(c, x * 66, y * 62, 63, 59, (x + y) % 2 ? '#7d6d6a' : '#75655f');
+        dayWindow(c, 470, 90, 480, 300); windowFrame(c, 470, 90, 480, 300, '#e6dccf', 3); shelf(c, 1010, 60, 240, 4, 12);
+        rect(c, 0, 560, W, 160, vgrad(c, [[0, '#a87855'], [1, '#6b4a38']], 560, 720)); rect(c, 0, 556, W, 8, '#d19f73');
+        c.fillStyle = '#4a3034'; rr(c, 120, 66, 178, 58, 9); c.fill(); c.fillStyle = '#6e3b3c'; rr(c, 127, 73, 164, 44, 6); c.fill(); c.fillStyle = '#a57f78'; c.font = 'bold 27px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('ON AIR', 209, 97);
+      }), 0, 0);
+      rain(c, t, 110, 0.35, 0.4, k => k.rect(477, 97, 466, 286)); glassDrops(c, t, 477, 97, 466, 286); glow(c, 710, 240, 620, 'rgba(210,228,240,.2)');
+    } },
     lounge: { name: '电台休息室·停电', light: tint('#3a1f1a', 0.28), draw(c, t) {
       c.drawImage(still('lounge', c => {
         rect(c, 0, 0, W, H, vgrad(c, [[0, '#17141d'], [1, '#2a1e20']])); nightTown(c, 110, 70, 420, 330, 21);
@@ -127,6 +146,7 @@
       const f = flicker(t); candle(c, 180, 640, t, 1); glow(c, 180, 560, 620, 'rgba(255,150,70,.6)', f);
     } },
     bridge: { name: '归汐号·驾驶室', light: tint('#17304a', 0.24), draw(c, t) { bridge(c, t); } },
+    bridge_day: { name: '归汐号·白天的驾驶室', light: tint('#dbe6ee', 0.05), draw(c, t) { bridge(c, t, true); } },
     deck: { name: '归汐号·清晨甲板', light: tint('#ffb489', 0.12), draw(c, t) { dawnSky(c, t); rail(c); } },
     pier: { name: '临汐港·台风过后', light: tint('#ffd9b0', 0.08), draw(c, t) {
       dawnSky(c, t); ferry(c, 880, 470 + Math.sin(t * 0.8) * 4, 0.95, true); planks(c, 560, '#8d7263', '#4c3b3c');
@@ -134,6 +154,11 @@
     } },
   };
 
+  function steam(c, x, y, t, s) {
+    c.save(); c.lineCap = 'round'; c.lineWidth = 13 * s;
+    for (let i = 0; i < 2; i++) { const u = (t * 0.22 + i / 2) % 1, yy = y - u * 110 * s, d = Math.sin(t * 1.3 + i * 2) * 16 * s; c.strokeStyle = `rgba(255,255,255,${0.26 * Math.sin(u * Math.PI)})`; c.beginPath(); c.moveTo(x, yy); c.bezierCurveTo(x + d, yy - 24 * s, x - d, yy - 48 * s, x + d * 0.5, yy - 74 * s); c.stroke(); }
+    c.restore();
+  }
   function flicker(t) { return 0.82 + Math.sin(t * 9) * 0.05 + Math.sin(t * 13.7) * 0.05 + Math.sin(t * 2.3) * 0.05; }
   function onAir(c, x, y, t) {
     c.fillStyle = '#1a1014'; rr(c, x, y, 178, 58, 9); c.fill(); const a = 0.85 + Math.sin(t * 2.2) * 0.15;
@@ -146,16 +171,16 @@
     for (const [k, col] of [[1, '#ff9c3d'], [0.66, '#ffd873'], [0.36, '#fff8dd']]) { c.fillStyle = col; c.beginPath(); c.moveTo(-9 * k, -78); c.quadraticCurveTo(-11 * k, -78 - h * 0.5 * k, w * k, -78 - h * k); c.quadraticCurveTo(12 * k, -78 - h * 0.45 * k, 9 * k, -78); c.quadraticCurveTo(0, -71, -9 * k, -78); c.fill(); }
     c.restore();
   }
-  function bridge(c, t) {
+  function bridge(c, t, day) {
     const roll = Math.sin(t * 0.55) * 0.014;
     c.save(); c.translate(W / 2, 300); c.rotate(roll); c.translate(-W / 2, -300 + Math.sin(t * 0.8) * 8);
-    rect(c, -60, -60, W + 120, H + 120, vgrad(c, [[0, '#0a1322'], [0.5, '#2b4967'], [1, '#101d30']]));
+    rect(c, -60, -60, W + 120, H + 120, vgrad(c, day ? [[0, '#8195a7'], [0.5, '#c5d1d8'], [1, '#6c8596']] : [[0, '#0a1322'], [0.5, '#2b4967'], [1, '#101d30']]));
     // 灯塔与旋转的光束
-    const lx = 1010, ly = 236, a = t * 0.7; rect(c, lx - 9, ly, 18, 110, '#1a2738'); hills(c, 372, '#13202f', 8, 50);
-    c.save(); c.globalCompositeOperation = 'lighter';
+    const lx = 1010, ly = 236, a = t * 0.7; rect(c, lx - 9, ly, 18, 110, '#1a2738'); hills(c, 372, day ? '#66808e' : '#13202f', 8, 50);
+    if (!day) { c.save(); c.globalCompositeOperation = 'lighter';
     for (const o of [0, Math.PI]) { const d = Math.cos(a + o), L = d * 1300; const g = c.createLinearGradient(lx, 0, lx + L, 0); g.addColorStop(0, 'rgba(255,238,190,.5)'); g.addColorStop(1, 'rgba(255,238,190,0)'); c.fillStyle = g; c.beginPath(); c.moveTo(lx, ly - 4); c.lineTo(lx + L, ly - 80); c.lineTo(lx + L, ly + 90); c.lineTo(lx, ly + 4); c.fill(); }
-    c.restore(); glow(c, lx, ly, 60 + 90 * Math.abs(Math.sin(a)), 'rgba(255,240,200,.9)');
-    sea(c, t * 1.2, 356, ['#2a4b69', '#213f5b', '#18314a', '#11263b'], 17, 640); c.restore();
+    c.restore(); glow(c, lx, ly, 60 + 90 * Math.abs(Math.sin(a)), 'rgba(255,240,200,.9)'); }
+    sea(c, t * 1.2, 356, day ? ['#7793a3', '#66869a', '#54768c', '#45667d'] : ['#2a4b69', '#213f5b', '#18314a', '#11263b'], day ? 8 : 17, 640); c.restore();
     rain(c, t, 170, 0.4, 0.4); glassDrops(c, t, 0, 60, W, 420, 60);
     // 雨刷
     for (const x of [320, 960]) { c.save(); c.translate(x, 500); c.rotate(Math.sin(t * 2.4) * 0.85); rect(c, -4, -330, 8, 330, '#0b1018'); c.restore(); }
@@ -200,6 +225,38 @@
       person(c, 'lin', v, t, 700, v.near ? 318 : 296, s, l => { sideLight('#1a1024', 0.72, '#ff9440', 0.55 * f)(l); });
       glow(c, 330, 610, 560, 'rgba(255,150,70,.42)', f); candle(c, 330, 742, t, 1.7);
       for (let i = 0; i < 14; i++) { const u = (t * 0.05 + i * 0.071) % 1; glow(c, 240 + (i * 97) % 700 + Math.sin(t * 0.6 + i) * 24, 700 - u * 620, 7, 'rgba(255,200,120,.8)', Math.sin(u * Math.PI) * 0.8); }
+    } },
+    tape: { title: '雨夜码头的胶布', char: 'gu', camera: [[560, 330, 1.0], [560, 400, 1.24], 12], variants: [{ name: '低头', expr: 'serious', turn: -0.25, tilt: -0.05, ly: 0.9, lx: -0.3 }, { name: '抬眼', expr: 'shy', turn: -0.2, tilt: -0.03 }, { name: '调侃', expr: 'tease', turn: -0.1, tilt: 0.04 }], draw(c, t, v) {
+      BG.harbor.draw(c, t); person(c, 'gu', { ...v, outfit: 'rain', wind: 0.12 + Math.sin(t) * 0.06 }, t, 700, 262, 1.02, sideLight('#1a2f55', 0.55, '#ffcb80', 0.42));
+      // 前景：主角伸出的手，掌上缠着白胶布；她的手捏着胶布一端
+      const b = Math.sin(t * 1.3) * 4, wrap = Math.sin(t * 1.1) * 16;
+      Art.limb(c, [120, 820], [318, 640 + b], 78, 60, '#39404d', '#1b2029'); Art.hand(c, { skin: '#eac4ae', line: '#5b3a34' }, 'flat', 330, 628 + b, -0.72, 2.5);
+      c.save(); c.translate(370, 590 + b); c.rotate(-0.72); c.fillStyle = '#f6f3ea'; c.strokeStyle = '#a9a494'; c.lineWidth = 2; for (const x of [-22, 0, 20]) { c.beginPath(); c.moveTo(x, -55); c.lineTo(x + 24, -53); c.lineTo(x + 20, 54); c.lineTo(x - 4, 52); c.closePath(); c.fill(); c.stroke(); } c.restore();
+      const hx = 566 + wrap, hy = 520 - wrap * 0.6 + b;
+      c.strokeStyle = '#a9a494'; c.lineWidth = 23; c.beginPath(); c.moveTo(412, 566 + b); c.lineTo(hx - 30, hy + 6); c.stroke(); c.strokeStyle = '#f6f3ea'; c.lineWidth = 19; c.stroke();
+      Art.limb(c, [850, 650], [hx + 46, hy + 14], 50, 34, '#e2a62e', '#6a430d'); Art.hand(c, Art.CHARS.gu, 'grip', hx + 24, hy + 8, 3.36, 1.5);
+      glow(c, 343, 300, 640, 'rgba(255,190,110,.16)'); rain(c, t + 5, 60, 0.22, 0.3);
+    } },
+    soup: { title: '录音间里的鱼汤', camera: [[640, 380, 1.26], [640, 360, 1.0], 9], variants: [{ name: '斗嘴', lin: 'surprise', gu: 'tease' }, { name: '大笑', lin: 'laugh', gu: 'laugh' }, { name: '等你回答', lin: 'tender', gu: 'normal' }], draw(c, t, v) {
+      BG.studio_day.draw(c, t); const face = v.lin === 'tender', L = sideLight('#ffdcae', 0.1, '#6b7f95', 0.16);
+      const talk = v.talk && !face ? 1 : 0;
+      person(c, 'gu', { expr: v.gu, pose: face ? null : 'cross', turn: face ? 0.1 : 0.45, talk, tilt: 0.03 }, t, 380, 264, 0.9, L);
+      person(c, 'lin', { expr: v.lin, pose: 'chest', turn: face ? -0.1 : -0.45, talk: 0, tilt: -0.03 }, t, 905, 282, 0.9, L);
+      rect(c, -40, 606, W + 80, 160, vgrad(c, [[0, '#b98459'], [1, '#75503a']], 606, 720)); rect(c, -40, 602, W + 80, 6, '#e0b283');
+      for (const x of [240, 1030]) { c.fillStyle = '#eef1ef'; c.strokeStyle = '#7c8a8c'; c.lineWidth = 2; c.beginPath(); c.moveTo(x - 62, 632); c.quadraticCurveTo(x - 46, 694, x, 694); c.quadraticCurveTo(x + 46, 694, x + 62, 632); c.closePath(); c.fill(); c.stroke(); c.fillStyle = '#ecd9a5'; c.beginPath(); c.ellipse(x, 632, 62, 13, 0, 0, TAU); c.fill(); c.stroke(); steam(c, x, 620, t + x, 0.7); }
+      c.fillStyle = '#3f4b57'; c.strokeStyle = '#1f2730'; c.lineWidth = 3; rr(c, 505, 576, 270, 112, 26); c.fill(); c.stroke(); for (const x of [478, 768]) { rr(c, x, 600, 34, 26, 8); c.fill(); c.stroke(); }
+      c.fillStyle = '#f0e2b8'; c.beginPath(); c.ellipse(640, 580, 132, 25, 0, 0, TAU); c.fill(); c.stroke();
+      const f = Math.sin(t * 0.8) * 5; c.fillStyle = '#93a9b3'; c.strokeStyle = '#4d626c'; c.lineWidth = 2; c.beginPath(); c.moveTo(552 + f, 578); c.quadraticCurveTo(620 + f, 556, 690 + f, 577); c.lineTo(722 + f, 564); c.lineTo(716 + f, 592); c.lineTo(690 + f, 581); c.quadraticCurveTo(620 + f, 600, 552 + f, 578); c.fill(); c.stroke(); c.fillStyle = '#1f2730'; c.beginPath(); c.arc(574 + f, 575, 3, 0, TAU); c.fill();
+      c.fillStyle = '#6aa35a'; for (let i = 0; i < 7; i++) { c.beginPath(); c.ellipse(560 + i * 27 + Math.sin(t + i) * 4, 590 - (i % 3) * 9, 6, 3, i, 0, TAU); c.fill(); }
+      for (const x of [590, 640, 690]) steam(c, x, 566, t + x * 0.1, 1.2);
+    } },
+    coffee: { title: '台风天的早安', char: 'lin', camera: [[640, 420, 1.3], [640, 330, 1.08], 11], variants: [{ name: '早安', expr: 'shy', turn: 0.2, tilt: 0.04 }, { name: '取笑', expr: 'tease', turn: -0.2, tilt: -0.05 }, { name: '大笑', expr: 'laugh', turn: 0, tilt: 0.04 }], draw(c, t, v) {
+      BG.studio_day.draw(c, t); person(c, 'lin', { ...v, outfit: 'blouse', pose: 'mug' }, t, 640, 286, 1.0, sideLight('#fff0dc', 0.2, '#7890a8', 0.22)); glow(c, 710, 200, 560, 'rgba(225,238,246,.16)');
+    } },
+    handset: { title: '本船今日载客一人', char: 'gu', camera: [[700, 280, 1.36], [640, 350, 1.04], 11], variants: [{ name: '广播', expr: 'smile', turn: 0.3, talk: 1 }, { name: '听见自己', expr: 'shy', turn: -0.35, tilt: -0.07 }], draw(c, t, v) {
+      bridge(c, t, true); person(c, 'gu', { ...v, outfit: 'casual', hair: 'down', pose: 'mic' }, t, 620, 272, 1.0, sideLight('#eef4f6', 0.16, '#5f7a90', 0.24));
+      if (v.talk) for (let i = 0; i < 3; i++) { const u = (t * 0.7 + i / 3) % 1; c.strokeStyle = `rgba(255,255,255,${0.6 * (1 - u)})`; c.lineWidth = 4; c.beginPath(); c.arc(985, 150, 24 + u * 70, 2.5, 3.8); c.stroke(); }
+      c.fillStyle = '#39465a'; rr(c, 985, 106, 104, 88, 10); c.fill(); c.strokeStyle = '#161f2c'; c.lineWidth = 3; c.stroke(); for (let i = 0; i < 6; i++) { c.beginPath(); c.moveTo(1000, 122 + i * 11); c.lineTo(1074, 122 + i * 11); c.stroke(); }
     } },
     helm: { title: '风浪里的舵', char: 'gu', camera: [[640, 360, 1.04], [650, 300, 1.26], 12], variants: [{ name: '掌舵', expr: 'serious', turn: 0.3, lx: 0.3 }, { name: '回头', expr: 'tease', turn: -0.4, tilt: -0.05 }, { name: '松一口气', expr: 'smile', turn: -0.15, tilt: 0.04 }], draw(c, t, v) {
       bridge(c, t); const roll = Math.sin(t * 0.55), wheel = Math.sin(t * 0.55 + 0.5) * 0.2;

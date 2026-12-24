@@ -178,8 +178,75 @@
 
   function sym(c, fn) { for (const s of [-1, 1]) { c.save(); c.scale(s, 1); fn(s); c.restore(); } }
 
+  // 手臂姿势：每侧为 {e: 手肘, w: 手腕, hand: 手型, a: 手的角度}，坐标以身体外侧为正；没有定义的一侧自然下垂
+  const ARMS = {
+    chest: { 1: { e: [172, 446], w: [70, 322], hand: 'flat', a: -2.5 } },
+    mug: { '-1': { e: [172, 452], w: [66, 408], hand: 'grip', a: 3.3 }, 1: { e: [172, 452], w: [66, 408], hand: 'grip', a: 3.3 } },
+    cross: { '-1': { e: [166, 432], w: [-58, 414], hand: 'tuck' }, 1: { e: [166, 440], w: [-66, 396], hand: 'flat', a: 3.35 } },
+    mic: { 1: { e: [186, 420], w: [84, 214], hand: 'grip', a: -2.1, prop: 'handset' } },
+  };
+  let arms = null, cloth = null; // 当前角色的姿势与袖子配色，由 draw 设置
+
+  function limb(c, a, b, wa, wb, fill, line) {
+    const L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / L, ny = (b[0] - a[0]) / L, ang = Math.atan2(ny, nx);
+    c.beginPath(); c.moveTo(a[0] + nx * wa, a[1] + ny * wa); c.lineTo(b[0] + nx * wb, b[1] + ny * wb); c.lineTo(b[0] - nx * wb, b[1] - ny * wb); c.lineTo(a[0] - nx * wa, a[1] - ny * wa);
+    c.arc(a[0], a[1], wa, ang + Math.PI, ang, true); c.closePath(); c.fillStyle = fill; c.fill(); c.strokeStyle = line; c.lineWidth = 2; c.stroke();
+  }
+
+  // 手：x 轴朝指尖。flat 为摊平的手，grip 为握住物品的手
+  function hand(c, C, type, x, y, a, s = 1) {
+    c.save(); c.translate(x, y); c.rotate(a); c.scale(s, s); c.fillStyle = C.skin; c.strokeStyle = C.line; c.lineWidth = 1.7 / s; c.lineJoin = 'round';
+    const finger = (fx, fy, len, w, ang) => { c.save(); c.translate(fx, fy); c.rotate(ang); rr(c, -7, -w / 2, len + 7, w, w / 2); c.fill(); c.stroke(); c.restore(); };
+    if (type === 'grip') {
+      rr(c, -10, -21, 44, 42, 14); c.fill(); c.stroke();
+      for (let i = 0; i < 4; i++) finger(20, -17 + i * 11.5, 25 - Math.abs(i - 1.3) * 3, 12, 0);
+      finger(8, -22, 25, 12, -0.35);
+    } else {
+      finger(6, 15, 32, 13, 0.75);
+      for (let i = 0; i < 4; i++) finger(34, 14 - i * 10, [30, 37, 35, 26][i], 11.5, 0.12 - i * 0.09);
+      c.beginPath(); c.moveTo(-8, -15); c.quadraticCurveTo(18, -25, 38, -21); c.lineTo(38, 20); c.quadraticCurveTo(14, 24, -8, 15); c.closePath(); c.fill();
+      c.beginPath(); c.moveTo(-8, -15); c.quadraticCurveTo(18, -25, 36, -21); c.moveTo(-8, 15); c.quadraticCurveTo(4, 21, 12, 22); c.stroke();
+    }
+    c.restore();
+  }
+
+  function mug(c, y, t) {
+    c.save(); c.translate(0, y); c.fillStyle = '#e9edf0'; c.strokeStyle = '#64707f'; c.lineWidth = 2;
+    rr(c, -36, -40, 72, 82, 12); c.fill(); c.stroke(); c.fillStyle = '#c4574b'; c.fillRect(-35, -14, 70, 9);
+    c.fillStyle = '#5a3425'; c.beginPath(); c.ellipse(0, -38, 34, 8, 0, 0, TAU); c.fill(); c.stroke();
+    c.lineCap = 'round'; c.lineWidth = 7;
+    for (let i = 0; i < 3; i++) { const u = (t * 0.28 + i / 3) % 1, x = -14 + i * 14; c.strokeStyle = `rgba(255,255,255,${0.42 * Math.sin(u * Math.PI)})`; c.beginPath(); c.moveTo(x, -46 - u * 50); c.quadraticCurveTo(x + Math.sin(t * 1.6 + i) * 14, -66 - u * 50, x, -88 - u * 50); c.stroke(); }
+    c.restore();
+  }
+
+  // 前臂画在衣服之前，保证手能放到胸前
+  function forearms(c, C, t, pose, b) {
+    if (!arms) return;
+    if (pose === 'mug') mug(c, 408 - b, t);
+    for (const s of [-1, 1]) {
+      const p = arms[s]; if (!p) continue; const w = [p.w[0], p.w[1] - b];
+      c.save(); c.scale(s, 1);
+      if (p.prop === 'handset') {
+        c.strokeStyle = '#1b2029'; c.lineWidth = 5; c.beginPath(); c.moveTo(46, 200); for (let i = 0; i < 40; i++) c.lineTo(46 + i * 4.4 + Math.cos(i * 1.5) * 6, 200 + i * 12 + Math.sin(i * 1.5) * 6); c.stroke();
+        c.save(); c.translate(48, 158 - b); c.rotate(-0.3); c.fillStyle = '#232935'; c.strokeStyle = '#0c0f15'; c.lineWidth = 2; rr(c, -25, -36, 50, 80, 12); c.fill(); c.stroke(); c.strokeStyle = '#5f6b80'; for (let i = 0; i < 4; i++) { c.beginPath(); c.moveTo(-14, -20 + i * 9); c.lineTo(14, -20 + i * 9); c.stroke(); } c.restore();
+      }
+      const dir = Math.atan2(w[1] - p.e[1], w[0] - p.e[0]), hx = w[0] + Math.cos(dir) * 8, hy = w[1] + Math.sin(dir) * 8;
+      if (p.hand !== 'tuck') { if (p.hand === 'flat') { c.save(); c.translate(hx, hy); c.scale(1, -1); hand(c, C, 'flat', 0, 0, -p.a); c.restore(); } else hand(c, C, 'grip', hx, hy, p.a); }
+      limb(c, p.e, w, 37, 25, cloth.fill, cloth.line);
+      c.strokeStyle = cloth.line; c.globalAlpha = 0.4; c.lineWidth = 1.8;
+      for (const k of [0.22, 0.4]) { const x = p.e[0] + (w[0] - p.e[0]) * k, y = p.e[1] + (w[1] - p.e[1]) * k; c.beginPath(); c.moveTo(x, y + 6); c.quadraticCurveTo(x + 10, y + 16, x + 4, y + 26); c.stroke(); }
+      c.globalAlpha = 1; const cu = [w[0] - Math.cos(dir) * 13, w[1] - Math.sin(dir) * 13]; limb(c, cu, w, 26, 26, cloth.sh, cloth.line); c.restore();
+    }
+  }
+
   function sleeve(c, fill, sh, line, b) {
-    sym(c, () => {
+    cloth = { fill, sh, line };
+    sym(c, s => {
+      if (arms && arms[s]) { // 只画到手肘，前臂稍后再画
+        const [ex, ey] = arms[s].e;
+        c.beginPath(); c.moveTo(108, 196 - b); c.bezierCurveTo(156, 204 - b, 172, 240, 180, 300); c.bezierCurveTo(188, 360, ex + 38, ey - 50, ex + 36, ey + 4); c.arc(ex, ey, 36, 0.1, Math.PI); c.bezierCurveTo(ex - 40, ey - 70, 108, 340, 104, 290); c.closePath();
+        c.fillStyle = fill; c.fill(); c.strokeStyle = line; c.lineWidth = 2; c.stroke(); return;
+      }
       c.beginPath(); c.moveTo(108, 196 - b); c.bezierCurveTo(156, 204 - b, 172, 240, 178, 300);
       c.bezierCurveTo(186, 400, 196, 520, 190, 700); c.lineTo(120, 700); c.bezierCurveTo(124, 520, 112, 380, 104, 290); c.closePath();
       c.fillStyle = fill; c.fill(); c.strokeStyle = line; c.lineWidth = 2; c.stroke();
@@ -218,6 +285,29 @@
   }
 
   const OUTFIT = {
+    // 林栀夏：清晨的藕粉色衬衫，领口系蝴蝶结
+    blouse(c, C, b) {
+      neck(c, C); c.save(); c.beginPath(); c.rect(-200, 176, 400, 560); c.clip(); torso(c, '#efcfc8', '#8b5a5c', b); c.restore(); folds(c, 'rgba(165,95,95,.4)');
+      sleeve(c, '#e9c1ba', '#d5a29c', '#8b5a5c', b);
+      sym(c, () => { c.beginPath(); c.moveTo(108, 196 - b); c.quadraticCurveTo(126, 240, 106, 300); c.strokeStyle = '#b67f7c'; c.lineWidth = 2; c.stroke(); });
+      c.strokeStyle = '#b67f7c'; c.lineWidth = 1.8; c.beginPath(); c.moveTo(0, 230); c.lineTo(0, 700); c.stroke(); c.fillStyle = '#fff4ee'; for (const y of [310, 380, 450, 520, 590]) { c.beginPath(); c.arc(7, y, 4, 0, TAU); c.fill(); }
+      sym(c, () => { c.beginPath(); c.moveTo(33, 138); c.lineTo(0, 200); c.quadraticCurveTo(34, 226, 62, 214); c.lineTo(66, 182); c.closePath(); c.fillStyle = '#fbe6e0'; c.fill(); c.strokeStyle = '#8b5a5c'; c.lineWidth = 2; c.stroke(); });
+      c.fillStyle = '#a8545c'; c.strokeStyle = '#6b2d37';
+      sym(c, () => { c.beginPath(); c.moveTo(0, 206); c.bezierCurveTo(20, 184, 48, 186, 46, 206); c.bezierCurveTo(48, 226, 20, 226, 0, 210); c.fill(); c.stroke(); c.beginPath(); c.moveTo(2, 212); c.quadraticCurveTo(20, 250, 16, 292); c.lineTo(32, 284); c.quadraticCurveTo(30, 240, 8, 210); c.closePath(); c.fill(); c.stroke(); });
+      rr(c, -9, 199, 18, 19, 6); c.fill(); c.stroke();
+    },
+    // 顾澜：黄色航海雨衣
+    rain(c, C, b) {
+      c.beginPath(); c.moveTo(-104, 206 - b); c.bezierCurveTo(-112, 120, -60, 92, 0, 92); c.bezierCurveTo(60, 92, 112, 120, 104, 206 - b); c.closePath(); c.fillStyle = '#b9811d'; c.fill(); c.strokeStyle = '#6a430d'; c.lineWidth = 2; c.stroke();
+      neck(c, C); torso(c, '#eab238', '#6a430d', b); sleeve(c, '#e2a62e', '#bd8420', '#6a430d', b);
+      neck(c, C);
+      sym(c, () => {
+        c.beginPath(); c.moveTo(30, 134); c.bezierCurveTo(66, 150, 96, 176, 104, 200 - b); c.bezierCurveTo(70, 226, 30, 250, 0, 262); c.bezierCurveTo(20, 220, 32, 180, 30, 134); c.closePath(); c.fillStyle = '#f5c658'; c.fill(); c.strokeStyle = '#6a430d'; c.lineWidth = 2; c.stroke();
+        c.fillStyle = '#d9e4e8'; c.beginPath(); c.moveTo(0, 452); c.lineTo(97, 446); c.lineTo(91, 476); c.lineTo(0, 482); c.closePath(); c.fill();
+        c.strokeStyle = '#a87318'; c.beginPath(); c.moveTo(112, 372); c.quadraticCurveTo(86, 392, 80, 432); c.stroke();
+      });
+      c.strokeStyle = '#6a430d'; c.lineWidth = 2; c.beginPath(); c.moveTo(0, 262); c.lineTo(0, 700); c.stroke(); c.fillStyle = '#49515c'; for (const y of [310, 380, 430, 520, 590]) { rr(c, -13, y, 26, 13, 4); c.fill(); }
+    },
     // 林栀夏：米色高领针织衫，外搭墨绿长开衫
     knit(c, C, b) {
       torso(c, '#f3e8d8', '#8d7462', b);
@@ -375,7 +465,10 @@
     c.save(); c.lineJoin = 'round';
     const head = fn => { c.save(); c.translate(0, 110 - breath * 0.8); c.rotate(tilt); c.translate(0, -110); fn(); c.restore(); };
     head(() => hairBack(c, id, C, P, sw));
+    arms = ARMS[P.pose] || null;
     c.save(); c.scale(0.92, 1); OUTFIT[P.outfit || (id === 'lin' ? 'knit' : 'uniform')](c, C, breath); c.restore();
+    const front = () => { c.save(); c.scale(0.92, 1); forearms(c, C, t, P.pose, breath); c.restore(); };
+    if (P.pose !== 'mic') front();
     head(() => {
       sym(c, () => { c.fillStyle = C.skin; c.strokeStyle = C.line; c.lineWidth = 2; c.beginPath(); c.ellipse(94, 22, 12, 23, 0.15, 0, TAU); c.fill(); c.stroke(); });
       facePath(c, k); c.fillStyle = C.skin; c.fill(); c.strokeStyle = C.line; c.lineWidth = 2.2; c.stroke();
@@ -394,8 +487,9 @@
       hairFront(c, id, C, P, sw, k);
       if (P.phones) headphones(c, true, k);
     });
+    if (P.pose === 'mic') front();
     c.restore();
   }
 
-  window.Art = { draw, CHARS, EXPR, rr };
+  window.Art = { draw, hand, limb, CHARS, EXPR, OUTFIT, ARMS, rr };
 })();

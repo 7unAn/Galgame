@@ -9,7 +9,7 @@
 下载仓库后双击 `index.html`，用 Chrome、Edge、Firefox 或 Safari 打开即可，不需要安装，也不需要联网。手机请横屏。
 
 - 双女主，7 处选项，3 个结局
-- 5 组动态 CG，共 13 个差分：眨眼、呼吸、发丝、视线、口型、天气、光影和运镜都是实时绘制
+- 9 组动态 CG，共 24 个差分：眨眼、呼吸、发丝、视线、口型、天气、光影和运镜都是实时绘制
 - 存读档、快速存档、自动、快进已读、回顾、章节选择、CG 鉴赏（调速、缩放、拖动、切换差分）
 - 音乐和音效由浏览器实时合成
 
@@ -23,7 +23,8 @@
 | `林栀夏(smile)：台词` | 台词，括号里是表情，可省略 |
 | `# 标签` | 段落名，供跳转使用 |
 | `* 选项文字 -> 标签 \| lin+1` | 选项；竖线后是好感变化，可省略 |
-| `@bg harbor` | 换背景：harbor studio lounge bridge deck pier black |
+| `@bg harbor` | 换背景：harbor studio studio_day lounge bridge bridge_day deck pier black |
+| `@wear gu rain` | 换装：林栀夏 knit blouse，顾澜 uniform casual rain，`default` 恢复 |
 | `@cg radio 1` / `@cg off` | 显示 CG 的某个差分（从 0 开始）/ 关闭 |
 | `@show gu smile 390` / `@hide all` | 显示立绘（表情、横坐标）/ 隐藏 |
 | `@bgm rain` / `@se door` | 音乐 / 音效 |
