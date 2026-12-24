@@ -1,6 +1,8 @@
 /* 剧本。语法说明见 README「修改剧本」。
  * 所有登场角色均为成年人：沈砚 27 岁，林栀夏 29 岁，顾澜 31 岁。 */
-window.STORY = String.raw`
+(function () {
+  'use strict';
+  const story = String.raw`
 # start
 @bgm rain
 @bg harbor
@@ -429,8 +431,20 @@ window.STORY = String.raw`
 那就下次，当面问她们吧。
 @ending solo
 `;
-window.ENDINGS = {
-  lin: { name: '雨停之后', who: '林栀夏线', hint: '第二夜留在广播站，并在烛光里握住她的手。' },
-  gu: { name: '一个都没少', who: '顾澜线', hint: '第二夜登上归汐号，替她缠好手指。' },
-  solo: { name: '首班船', who: '独行', hint: '在重要的时刻，选择了离开。' },
-};
+
+  window.GAME = {
+    key: 'before-the-rain-stops:', story, titleBgm: 'rain',
+    chars: ['lin', 'gu'], voices: [], cgs: ['radio', 'tape', 'soup', 'candle', 'coffee', 'helm', 'handset', 'dawn', 'sail'],
+    // 表情对应的默认手势
+    poses: { lin: { shy: 'chest', tender: 'chest', surprise: 'chest' }, gu: { serious: 'cross', tease: 'cross' } },
+    chapters: [['start', '第一夜 · 停航'], ['day2', '第二天 · 鱼汤'], ['night2', '第二夜 · 分岔'], ['route_lin', '林栀夏线 · 雨停之前'], ['route_gu', '顾澜线 · 归汐号'], ['end_lin', '林栀夏线 · 终章'], ['end_gu', '顾澜线 · 终章'], ['end_solo', '独行 · 首班船']],
+    // 从章节开始时，补上该章节默认沿用的背景和音乐
+    primes: { day2: ['studio', 'warm'], night2: ['studio_day', 'warm'], route_gu: ['studio', 'sea'], end_solo: ['pier', 'dawn'] },
+    endings: {
+      lin: { name: '雨停之后', who: '林栀夏线', hint: '第二夜留在广播站，并在烛光里握住她的手。' },
+      gu: { name: '一个都没少', who: '顾澜线', hint: '第二夜登上归汐号，替她缠好手指。' },
+      solo: { name: '首班船', who: '独行', hint: '在重要的时刻，选择了离开。' },
+    },
+    title(c, t) { Scenes.drawBG(c, 'harbor', t); Scenes.drawSprite(c, 'gu', { expr: 'normal', turn: -0.3 }, t, 1080, 'harbor', 1); Scenes.drawSprite(c, 'lin', { expr: 'smile', turn: 0.25 }, t, 800, 'harbor', 1); },
+  };
+})();

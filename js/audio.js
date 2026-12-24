@@ -2,10 +2,12 @@
 (function () {
   'use strict';
   let ac, master, bgmBus, seBus, noiseBuf, timer, cur = null, step = 0, next = 0, rainGain, seaGain;
-  const vol = { bgm: 0.6, se: 0.7 };
+  const vol = { bgm: 0.6, se: 0.7, voice: 0.9 };
   const hz = n => 440 * Math.pow(2, (n - 69) / 12);
   // 每首曲子：速度、和弦（MIDI 音高）、旋律、环境声强度
   const TRACKS = {
+    snow: { bpm: 58, rain: 0, sea: 0.12, chords: [[45, 57, 64, 71], [41, 57, 60, 67], [48, 55, 64, 71], [43, 57, 62, 66]], mel: [83, 0, 0, 79, 0, 76, 0, 0, 78, 0, 0, 74, 71, 0, 0, 0] },
+    press: { bpm: 82, rain: 0, sea: 0.05, chords: [[43, 55, 62, 66], [40, 55, 59, 67], [48, 55, 60, 64], [38, 54, 57, 62]], mel: [74, 0, 78, 0, 79, 0, 74, 71, 0, 72, 0, 76, 0, 74, 0, 0] },
     rain: { bpm: 60, rain: 0.5, sea: 0.1, chords: [[45, 57, 60, 64], [41, 53, 57, 64], [48, 55, 60, 67], [43, 55, 59, 62]], mel: [76, 0, 72, 0, 0, 71, 69, 0, 72, 0, 67, 0, 0, 0, 71, 0] },
     warm: { bpm: 74, rain: 0.18, sea: 0, chords: [[41, 57, 60, 64], [43, 55, 59, 65], [40, 55, 59, 62], [45, 55, 60, 64]], mel: [72, 0, 76, 77, 0, 74, 0, 71, 67, 0, 71, 0, 76, 0, 72, 0] },
     sea: { bpm: 88, rain: 0.42, sea: 0.5, chords: [[38, 50, 57, 65], [34, 50, 58, 65], [41, 53, 60, 69], [36, 52, 60, 67]], mel: [69, 0, 0, 74, 0, 77, 0, 76, 72, 0, 0, 69, 67, 0, 64, 0] },
@@ -44,8 +46,17 @@
     door() { burst('lowpass', 500, 90, 0.3, 0.7); }, radio() { burst('bandpass', 1900, 2600, 0.35, 0.4); },
     thunder() { burst('lowpass', 300, 40, 2.6, 1.4); }, power() { note(45, ac.currentTime, 0.6, 0.3, 'triangle', seBus); burst('lowpass', 800, 60, 0.4, 0.5); },
     match() { burst('highpass', 2500, 5000, 0.5, 0.25); }, blow() { burst('bandpass', 900, 350, 0.5, 0.4); }, switch() { burst('highpass', 3000, 2000, 0.05, 0.5); },
+    bell() { const t = ac.currentTime; [0, 0.28].forEach(d => { note(88, t + d, 0.9, 0.12, 'sine', seBus); note(100, t + d, 0.5, 0.05, 'sine', seBus); }); },
+    page() { burst('highpass', 1800, 4200, 0.28, 0.22); }, cup() { note(91, ac.currentTime, 0.25, 0.1, 'triangle', seBus); note(98, ac.currentTime + 0.03, 0.18, 0.05, 'sine', seBus); },
+    step() { [0, 420, 840].forEach(d => setTimeout(() => burst('bandpass', 1500, 500, 0.16, 0.32), d)); }, press() { [0, 620, 1240].forEach(d => setTimeout(() => { burst('lowpass', 420, 90, 0.22, 0.8); burst('bandpass', 2400, 1200, 0.08, 0.2); }, d)); },
     horn() { const t = ac.currentTime; [45, 52, 57].forEach(n => note(n, t, 2.2, 0.16, 'sawtooth', seBus)); },
   };
-  function setVol(v) { Object.assign(vol, v); if (ac) { bgmBus.gain.value = vol.bgm; seBus.gain.value = vol.se; } }
-  window.Sound = { init, play, setVol, se(id) { if (ac && ac.state === 'running' && SE[id]) SE[id](); }, SE_IDS: Object.keys(SE), BGM_IDS: Object.keys(TRACKS) };
+  function setVol(v) { Object.assign(vol, v); if (ac) { bgmBus.gain.value = vol.bgm; seBus.gain.value = vol.se; } if (voiceEl) voiceEl.volume = vol.voice; }
+  // 逐句语音：文件不存在时静默跳过，连续两次失败后本次不再尝试
+  let voiceEl = null, misses = 0;
+  const Voice = {
+    play(src) { Voice.stop(); if (misses > 1) return; const a = voiceEl = new Audio(src); a.volume = vol.voice; a.onerror = () => { misses++; if (voiceEl === a) voiceEl = null; }; a.onplaying = () => { misses = 0; }; a.onended = () => { if (voiceEl === a) voiceEl = null; }; a.play().catch(() => { if (voiceEl === a) voiceEl = null; }); },
+    stop() { if (voiceEl) { voiceEl.pause(); voiceEl = null; } }, busy: () => !!voiceEl,
+  };
+  window.Sound = { Voice, init, play, setVol, se(id) { if (ac && ac.state === 'running' && SE[id]) SE[id](); }, SE_IDS: Object.keys(SE), BGM_IDS: Object.keys(TRACKS) };
 })();

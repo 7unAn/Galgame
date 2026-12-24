@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>夜航书店</title>
+<meta name="claude:search" content="原创简体中文视觉小说（galgame）短篇，带实时动态 CG。冬夜书店里，两位成年人从旧书页边的批注开始相识相恋。读者阅读剧情、做选择，通向三个结局，可存读档并鉴赏 CG。">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="stage">
+  <canvas id="view" width="1280" height="720"></canvas>
+  <div id="black"></div>
+  <div id="card"><b></b><span></span></div>
+  <section id="title" class="screen">
+    <div class="logo"><h1>夜航书店</h1><p>晚上九点开门，写给所有睡不着的人</p></div>
+    <nav>
+      <button data-act="new">开始游戏</button><button data-act="continue">继续游戏</button><button data-act="load">读取存档</button>
+      <button data-act="chapters">章节选择</button><button data-act="gallery">CG 鉴赏</button><button data-act="config">设置</button>
+    </nav>
+    <small>本作登场角色均为成年人，故事与人物纯属虚构</small>
+  </section>
+  <section id="play" hidden>
+    <div id="choices"></div>
+    <div id="box"><div id="name"></div><p id="text"></p><i id="mark"></i>
+      <div id="bar"><button data-act="qsave">快存</button><button data-act="qload">快读</button><button data-act="save">存档</button><button data-act="load">读档</button><button data-act="auto">自动</button><button data-act="skip">快进</button><button data-act="log">回顾</button><button data-act="config">设置</button><button data-act="hide">隐藏</button><button data-act="title">标题</button></div>
+    </div>
+  </section>
+  <section id="viewer" hidden>
+    <div class="vbar"><b id="vtitle"></b><span id="vvars"></span>
+      <button data-act="vplay">暂停</button><label>速度 <input id="vspeed" type="range" min="0.25" max="2" step="0.25" value="1"><em id="vspeedv">1×</em></label>
+      <label>缩放 <input id="vzoom" type="range" min="1" max="2.5" step="0.05" value="1"></label><button data-act="vcam">重播运镜</button><button data-act="vhide">隐藏界面</button><button data-act="vback">返回</button></div>
+  </section>
+  <section id="panel" class="screen" hidden><header><h2></h2><button data-act="close">返回</button></header><div id="body"></div></section>
+  <div id="toast"></div>
+</div>
+<script src="js/art.js"></script>
+<script src="js/scenes.js"></script>
+<script src="assets/custom/manifest.js"></script>
+<script src="js/custom-cg.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/script.js"></script>
+<script src="js/story-bookstore.js"></script>
+<script src="js/voice-bookstore.js"></script>
+<script src="js/engine.js"></script>
+</body>
+</html>

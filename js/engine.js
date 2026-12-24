@@ -1,23 +1,20 @@
 /* 游戏主程序：剧情推进、存读档、鉴赏和界面。 */
 (function () {
   'use strict';
-  const $ = s => document.querySelector(s), { W, H, CG } = Scenes, KEY = 'before-the-rain-stops:';
-  const { ops, labels, errors } = Script.parse(STORY); if (errors.length) console.error(errors.join('\n'));
+  const $ = s => document.querySelector(s), { W, H, CG } = Scenes, KEY = GAME.key, CHAPTERS = GAME.chapters, ENDINGS = GAME.endings;
+  const { ops, labels, errors } = Script.parse(GAME.story); if (errors.length) console.error(errors.join('\n'));
   const store = {
     get(k, d) { try { const v = JSON.parse(localStorage.getItem(KEY + k)); return v === null ? d : v; } catch (e) { return d; } },
     set(k, v) { try { localStorage.setItem(KEY + k, JSON.stringify(v)); return true; } catch (e) { return false; } },
     del(k) { try { localStorage.removeItem(KEY + k); } catch (e) { /* 浏览器禁用了本地存储 */ } },
   };
-  const CHAPTERS = [['start', '第一夜 · 停航'], ['day2', '第二天 · 鱼汤'], ['night2', '第二夜 · 分岔'], ['route_lin', '林栀夏线 · 雨停之前'], ['route_gu', '顾澜线 · 归汐号'], ['end_lin', '林栀夏线 · 终章'], ['end_gu', '顾澜线 · 终章'], ['end_solo', '独行 · 首班船']];
-  const byName = {}; for (const id in Art.CHARS) byName[Art.CHARS[id].name] = id;
-  const conf = Object.assign({ text: 40, auto: 1800, bgm: 0.6, se: 0.7, skipAll: false }, store.get('conf', {}));
+  const byName = {}; for (const id of GAME.chars) byName[Art.CHARS[id].name] = id;
+  const conf = Object.assign({ text: 40, auto: 1800, bgm: 0.6, se: 0.7, voice: 0.9, skipAll: false }, store.get('conf', {}));
   const prog = Object.assign({ cg: {}, end: {}, ch: {}, read: {} }, store.get('prog', {}));
   const saveProg = () => store.set('prog', prog);
   const hash = s => { let h = 5381; for (let i = 0; i < s.length; i++) h = (h * 33 ^ s.charCodeAt(i)) >>> 0; return h.toString(36); };
 
   let mode = 'title', S = null, line = null, waiting = null, auto = false, skip = false, ctrl = false, busy = false, runId = 0, log = [], autoAt = 0;
-  // 表情对应的默认手势；穿雨衣和衬衫时另有安排
-  const POSES = { lin: { shy: 'chest', tender: 'chest', surprise: 'chest' }, gu: { serious: 'cross', tease: 'cross' } };
   const fresh = () => ({ pc: 0, wear: {}, bg: 'black', cg: null, chars: [], bgm: null, vars: { lin: 0, gu: 0 }, title: '' });
 
   // ---------- 画面 ----------
@@ -33,13 +30,13 @@
       const z = viewer.zoom, mx = W / 2 * (1 - 1 / z), my = H / 2 * (1 - 1 / z); viewer.x = Math.max(-mx, Math.min(mx, viewer.x)); viewer.y = Math.max(-my, Math.min(my, viewer.y));
       ctx.save(); ctx.translate(W / 2, H / 2); ctx.scale(z, z); ctx.translate(-W / 2 + viewer.x, -H / 2 + viewer.y); Scenes.drawCG(ctx, viewer.id, viewer.v, viewer.t, viewer.cam); ctx.restore();
     } else if (mode === 'title') {
-      Scenes.drawBG(ctx, 'harbor', now); Scenes.drawSprite(ctx, 'gu', { expr: 'normal', turn: -0.3 }, now, 1080, 'harbor', 1); Scenes.drawSprite(ctx, 'lin', { expr: 'smile', turn: 0.25 }, now, 800, 'harbor', 1);
+      GAME.title(ctx, now);
     } else if (S) {
       const speaking = line && line.shown < line.full.length ? byName[line.who] : null; bgT += dt; cgT += dt;
       if (S.cg) Scenes.drawCG(ctx, S.cg[0], S.cg[1], now, cgT, speaking && speaking === CG[S.cg[0]].char ? 1 : 0);
       else {
         Scenes.drawBG(ctx, S.bg, now);
-        for (const ch of S.chars) { ch.a = Math.min(1, (ch.a || 0) + dt * 3.5); Scenes.drawSprite(ctx, ch.id, { expr: ch.expr, pose: POSES[ch.id][ch.expr], outfit: (S.wear || {})[ch.id], talk: speaking === ch.id ? 1 : 0, turn: (W / 2 - ch.x) / 1100 }, now, ch.x, S.bg, ch.a); }
+        for (const ch of S.chars) { ch.a = Math.min(1, (ch.a || 0) + dt * 3.5); Scenes.drawSprite(ctx, ch.id, { expr: ch.expr, pose: (GAME.poses[ch.id] || {})[ch.expr], outfit: (S.wear || {})[ch.id], talk: speaking === ch.id ? 1 : 0, turn: (W / 2 - ch.x) / 1100 }, now, ch.x, S.bg, ch.a); }
       }
     }
     if (fadeT < 1) { ctx.globalAlpha = 1 - Scenes.ease(fadeT); ctx.drawImage(prev, 0, 0); ctx.globalAlpha = 1; }
@@ -79,7 +76,9 @@
     }
   }
   const snapshot = () => JSON.parse(JSON.stringify({ S, log: log.slice(-80), text: line ? line.full : '', time: Date.now() }));
+  const voiceOf = text => GAME.voice && GAME.voice.lines[text] ? GAME.voice.base + GAME.voice.lines[text][0] + '.mp3' : null;
   function say(o) {
+    const v = o.who && voiceOf(o.text); if (v && !skipping()) Sound.Voice.play(v); else Sound.Voice.stop();
     const id = byName[o.who], ch = S.chars.find(c => c.id === id); if (ch && o.expr) ch.expr = o.expr;
     const h = hash(o.who + o.text); line = { who: o.who, full: o.text, shown: 0, acc: 0, wasRead: !!prog.read[h], h };
     $('#name').textContent = o.who; $('#text').textContent = ''; log.push([o.who, o.text]); if (log.length > 300) log.shift(); store.set('auto', snapshot());
@@ -101,16 +100,15 @@
     if (skipping()) { skipAcc += dt; if (skipAcc > 0.05) { skipAcc = 0; if (line.shown < line.full.length) finish(); S.pc++; run(); } return; }
     if (skip && !line.wasRead) { skip = false; bar(); toast('已到未读内容，停止快进'); }
     if (line.shown < line.full.length) { line.acc += dt * conf.text; const n = Math.min(line.full.length, Math.floor(line.acc)); if (n > line.shown) { line.shown = n; $('#text').textContent = line.full.slice(0, n); if (n === line.full.length) finish(); } }
-    else if (auto && !$('#play').classList.contains('clean')) { autoAt -= dt * 1000; if (autoAt <= 0) advance(); }
+    else if (auto && !Sound.Voice.busy() && !$('#play').classList.contains('clean')) { autoAt -= dt * 1000; if (autoAt <= 0) advance(); }
   }
 
   // ---------- 流程 ----------
   function enter() { mode = 'play'; viewer = null; $('#title').hidden = true; $('#viewer').hidden = true; $('#play').hidden = false; $('#play').classList.remove('clean'); closePanel(); $('#card').classList.remove('on'); $('#black').style.opacity = 0; }
   function start(label) { S = fresh(); log = []; auto = skip = false; bar(); enter(); if (label === 'start') Sound.play(null); else prime(label); go(label); run(); }
-  // 从章节开始时，补上该章节默认沿用的场景
-  function prime(label) { const p = { day2: ['studio', 'warm'], night2: ['studio', 'warm'], route_gu: ['studio', 'sea'], end_solo: ['pier', 'dawn'] }[label]; if (p) { S.bg = p[0]; S.bgm = p[1]; Sound.play(p[1]); } }
+  function prime(label) { const p = GAME.primes[label]; if (p) { S.bg = p[0]; S.bgm = p[1]; Sound.play(p[1]); } }
   function restore(d) { if (!d) return; S = JSON.parse(JSON.stringify(d.S)); log = d.log.slice(); auto = skip = false; bar(); if (ops[S.pc] && ops[S.pc].op === 'say') log.pop(); enter(); fadeT = 1; cgT = 99; Sound.play(S.bgm); run(); }
-  function toTitle() { runId++; busy = false; line = null; waiting = null; S = null; auto = skip = false; bar(); mode = 'title'; $('#play').hidden = true; $('#title').hidden = false; closePanel(); Sound.play('rain'); refreshTitle(); }
+  function toTitle() { Sound.Voice.stop(); runId++; busy = false; line = null; waiting = null; S = null; auto = skip = false; bar(); mode = 'title'; $('#play').hidden = true; $('#title').hidden = false; closePanel(); Sound.play(GAME.titleBgm); refreshTitle(); }
   function refreshTitle() { $('#title [data-act=continue]').disabled = !store.get('auto', null); }
   function bar() { $('#bar [data-act=auto]').classList.toggle('on', auto); $('#bar [data-act=skip]').classList.toggle('on', skip); }
   let toastTimer; function toast(s) { const t = $('#toast'); t.textContent = s; t.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('on'), 1700); }
@@ -136,7 +134,7 @@
   }
   function gallery() {
     const g = el('div', 'grid');
-    for (const id in CG) {
+    for (const id of Object.keys(CG).filter(k => CG[k].custom || GAME.cgs.includes(k))) {
       const o = CG[id], got = o.unlocked ? o.variants.map((_, i) => i) : Object.keys(prog.cg[id] || {}).map(Number).sort((a, b) => a - b), open = got.length > 0;
       const b = tile(open ? o.title : '未解锁', open ? `差分 ${got.length} / ${o.variants.length}` : '在剧情中见过后解锁', () => view(id, got), !open), cv = el('canvas'); cv.width = 384; cv.height = 216; const c = cv.getContext('2d');
       if (open && !o.custom) { c.scale(0.3, 0.3); Scenes.drawCG(c, id, got[0], 1); } else { c.fillStyle = '#1b2a47'; c.fillRect(0, 0, 384, 216); if (open) { c.fillStyle = '#ffc67d'; c.font = '20px sans-serif'; c.textAlign = 'center'; c.fillText('自定义素材', 192, 114); } }
@@ -153,13 +151,13 @@
   }
   function chapters() { const g = el('div', 'grid'); for (const [id, name] of CHAPTERS) { const ok = prog.ch[id]; g.append(tile(ok ? name : '未到达', '', () => start(id), !ok)); } panel('章节选择', g); }
   function config() {
-    const range = (name, key, min, max, step, show) => { const r = el('label', 'row', ''), i = el('input'), v = el('span', '', show(conf[key])); Object.assign(i, { type: 'range', min, max, step }); i.value = conf[key]; i.oninput = () => { conf[key] = Number(i.value); v.textContent = show(conf[key]); store.set('conf', conf); Sound.setVol({ bgm: conf.bgm, se: conf.se }); }; r.append(el('span', '', name), i, v); return r; };
+    const range = (name, key, min, max, step, show) => { const r = el('label', 'row', ''), i = el('input'), v = el('span', '', show(conf[key])); Object.assign(i, { type: 'range', min, max, step }); i.value = conf[key]; i.oninput = () => { conf[key] = Number(i.value); v.textContent = show(conf[key]); store.set('conf', conf); Sound.setVol({ bgm: conf.bgm, se: conf.se, voice: conf.voice }); }; r.append(el('span', '', name), i, v); return r; };
     const pct = v => Math.round(v * 100) + '%', r = el('label', 'row'), i = el('input'); i.type = 'checkbox'; i.checked = conf.skipAll; i.onchange = () => { conf.skipAll = i.checked; store.set('conf', conf); }; r.append(el('span', '', '快进未读内容'), i);
     const f = el('button', 'tile'); f.style.minHeight = 0; f.append(el('div', '', '切换全屏')); f.onclick = () => { if (document.fullscreenElement) document.exitFullscreen(); else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => toast('浏览器不允许全屏')); };
-    panel('设置', range('文字速度', 'text', 15, 120, 5, v => v + ' 字/秒'), range('自动播放间隔', 'auto', 500, 4000, 100, v => (v / 1000).toFixed(1) + ' 秒'), range('音乐音量', 'bgm', 0, 1, 0.05, pct), range('音效音量', 'se', 0, 1, 0.05, pct), r, f,
+    panel('设置', range('文字速度', 'text', 15, 120, 5, v => v + ' 字/秒'), range('自动播放间隔', 'auto', 500, 4000, 100, v => (v / 1000).toFixed(1) + ' 秒'), range('音乐音量', 'bgm', 0, 1, 0.05, pct), range('音效音量', 'se', 0, 1, 0.05, pct), ...(GAME.voice ? [range('语音音量', 'voice', 0, 1, 0.05, pct)] : []), r, f,
       el('p', 'keys', '空格 / 回车 / 点击：继续　Ctrl：按住快进　A：自动　H / 右键：隐藏界面　L：回顾　Esc：返回'));
   }
-  function showLog() { panel('回顾', ...log.map(([w, t, pick]) => { const r = el('div', 'log'); r.append(el('b', '', pick ? '选择' : w), el('span', pick ? 'pick' : '', t)); return r; })); $('#body').scrollTop = 1e6; }
+  function showLog() { panel('回顾', ...log.map(([w, t, pick]) => { const r = el('div', 'log'); r.append(el('b', '', pick ? '选择' : w), el('span', pick ? 'pick' : '', t)); const v = w && voiceOf(t); if (v) { const b = el('button', 'replay', '重听'); b.onclick = () => Sound.Voice.play(v); r.append(b); } return r; })); $('#body').scrollTop = 1e6; }
 
   const ACT = {
     new: () => start('start'), continue: () => restore(store.get('auto', null)), load: () => slots(false), save: () => { if (busy) return toast('演出结束后再存档'); slots(true); }, chapters, gallery, config, close: closePanel, log: showLog,
@@ -188,6 +186,6 @@
   window.addEventListener('keyup', e => { if (e.key === 'Control') ctrl = false; }); window.addEventListener('blur', () => { ctrl = false; });
   function fit() { scale = Math.min(innerWidth / W, innerHeight / H); $('#stage').style.transform = `scale(${scale}) translate(-50%, -50%)`; }
   window.addEventListener('resize', fit); fit();
-  Sound.setVol({ bgm: conf.bgm, se: conf.se }); Sound.play('rain'); refreshTitle(); if (CustomCG.errors.length) toast(CustomCG.errors[0]);
+  Sound.setVol({ bgm: conf.bgm, se: conf.se, voice: conf.voice }); Sound.play(GAME.titleBgm); refreshTitle(); if (CustomCG.errors.length) toast(CustomCG.errors[0]);
   requestAnimationFrame(paint);
 })();

@@ -1,4 +1,11 @@
-# 雨停之前
+# Galgame
+
+两部原创简体中文视觉小说短篇，共用一个引擎：
+
+- **雨停之前**：打开 `index.html`
+- **夜航书店**：打开 `bookstore.html`。大四学生周述（22 岁）和在高中教语文的许知遥（32 岁），因为旧书页边的批注相识。两人都是成年人，从无师生关系。4 处选项，3 个结局，5 组动态 CG
+
+## 雨停之前
 
 原创简体中文视觉小说短篇，带实时动态 CG。台风让末班船停航，声音修复师沈砚被困在临汐岛三夜，遇见深夜电台主播林栀夏和渡轮船长顾澜。
 
@@ -15,7 +22,7 @@
 
 ## 修改剧本
 
-剧情都在 `js/story.js`，一行一句：
+剧情在 `js/story.js` 和 `js/story-bookstore.js`，一行一句：
 
 | 写法 | 作用 |
 | --- | --- |
@@ -23,7 +30,7 @@
 | `林栀夏(smile)：台词` | 台词，括号里是表情，可省略 |
 | `# 标签` | 段落名，供跳转使用 |
 | `* 选项文字 -> 标签 \| lin+1` | 选项；竖线后是好感变化，可省略 |
-| `@bg harbor` | 换背景：harbor studio studio_day lounge bridge bridge_day deck pier black |
+| `@bg harbor` | 换背景：harbor studio studio_day lounge bridge bridge_day deck pier bookshop street tram workshop room room_day gallery black |
 | `@wear gu rain` | 换装：林栀夏 knit blouse，顾澜 uniform casual rain，`default` 恢复 |
 | `@cg radio 1` / `@cg off` | 显示 CG 的某个差分（从 0 开始）/ 关闭 |
 | `@show gu smile 390` / `@hide all` | 显示立绘（表情、横坐标）/ 隐藏 |
@@ -47,6 +54,13 @@
 | `image` | 单张图片 |
 
 画布为 1280×720，其他比例会居中裁切；`layers` 按画布坐标摆放。登记后可在剧本里写 `@cg 你的id 0`，`unlocked: true` 表示不通关也能在鉴赏里看到。
+
+## 图片立绘与日语语音（只放在本机）
+
+《夜航书店》支持图片立绘和逐句语音。文件不存在时，游戏会自动改用代码绘制的人物，并且不播放人声。这两个文件夹已写进 `.gitignore`，不会上传到公开仓库：
+
+- `assets/xu/`：`normal.png` `smile.png` `shy.png` `surprise.png` `closed.png`，1024×1536 透明背景
+- `assets/voice/xu/`：`xu01.mp3` 到 `xu53.mp3`，日语台词和语气见 `js/voice-bookstore.js`
 
 ## 文件
 

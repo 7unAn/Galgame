@@ -70,10 +70,40 @@
   function shelf(c, x, y, w, rows, seed) { const q = rnd(seed), pal = ['#8e4a3f', '#3f6160', '#b98b52', '#4b4a70', '#c9b79a', '#6b3f4d']; for (let r = 0; r < rows; r++) { const yy = y + r * 92; rect(c, x, yy + 76, w, 10, '#3a2620'); let xx = x + 6; while (xx < x + w - 18) { const bw = 9 + q() * 13, bh = 44 + q() * 28; rect(c, xx, yy + 76 - bh, bw, bh, pal[q() * pal.length | 0]); xx += bw + 2; } } }
 
   /** 把角色画到独立图层，再叠加场景光，最后合成到画面 */
+  // 图片立绘：CHARS[id].art = { base, files: {表情: 文件名}, eyes, h, top, x }。图片没有加载好时退回代码绘制
+  const spriteCache = {}, faces = {};
+  function sprite(id, expr) {
+    const A = Art.CHARS[id].art; if (!A) return null;
+    const f = A.files[expr] || A.files.normal, k = A.base + f;
+    if (!spriteCache[k]) { const im = new Image(); im.src = k; spriteCache[k] = im; }
+    return spriteCache[k].complete && spriteCache[k].naturalWidth ? spriteCache[k] : null;
+  }
+  // 逐条错位绘制，做出呼吸和轻微摆动；越靠上幅度越大
+  function strips(l, im, x, y, w, h, t) {
+    const n = 90, sh = im.naturalHeight / n, breath = Math.sin(t * 1.5) * 0.0035;
+    for (let i = 0; i < n; i++) { const k = 1 - i / n, dx = Math.sin(t * 0.7 + k * 1.3) * 2.6 * k * k, dy = -breath * h * k; l.drawImage(im, 0, i * sh, im.naturalWidth, sh, x - w / 2 + dx, y + i * h / n + dy, w, h / n + 1); }
+  }
+  // 眨眼时只把双眼区域换成闭眼图，边缘羽化，避免头发跟着闪动
+  const blinks = {};
+  function blinkFrame(id, expr, im) {
+    const shut = sprite(id, 'closed'), key = id + im.src; if (!shut) return null; if (blinks[key]) return blinks[key];
+    const make = () => { const v = document.createElement('canvas'); v.width = im.naturalWidth; v.height = im.naturalHeight; return v; };
+    const [x, y, w, h] = Art.CHARS[id].art.eyes, eyes = make(), e = eyes.getContext('2d'), out = make(), o = out.getContext('2d');
+    e.filter = 'blur(6px)'; e.fillRect(x + 8, y + 8, w - 16, h - 16); e.filter = 'none'; e.globalCompositeOperation = 'source-in'; e.drawImage(shut, 0, 0);
+    o.drawImage(im, 0, 0); o.drawImage(eyes, 0, 0); out.naturalWidth = out.width; out.naturalHeight = out.height; return blinks[key] = out;
+  }
+  function portrait(l, id, P, t) {
+    const A = Art.CHARS[id].art, now = sprite(id, P.expr); if (!now) return false;
+    const w = A.h * now.naturalWidth / now.naturalHeight, X = P.px + (A.x || 0), f = faces[id] = faces[id] || { im: now, from: null, at: t };
+    if (f.im !== now) { f.from = f.im; f.im = now; f.at = t; }
+    const k = Math.min(1, Math.max(0, (t - f.at) / 0.25)), shut = A.eyes && P.expr !== 'closed' && Art.blinkAt(t, 0.8) < 0.5 && blinkFrame(id, P.expr, now);
+    if (k < 1 && f.from) { strips(l, f.from, X, A.top, w, A.h, t); l.globalAlpha = k; }
+    strips(l, shut || now, X, A.top, w, A.h, t); l.globalAlpha = 1; return true;
+  }
   function person(c, id, P, t, x, y, s, light) {
     const l = layerCv.getContext('2d');
     l.setTransform(1, 0, 0, 1, 0, 0); l.globalCompositeOperation = 'source-over'; l.globalAlpha = 1; l.clearRect(0, 0, W, H);
-    l.save(); l.translate(x, y); l.scale(s, s); Art.draw(l, id, P, t); l.restore();
+    if (!(P.px !== undefined && Art.CHARS[id].art && portrait(l, id, P, t))) { l.save(); l.translate(x, y); l.scale(s, s); Art.draw(l, id, P, t); l.restore(); }
     // 全身由上到下渐暗，让人物有体积感
     l.globalCompositeOperation = 'source-atop'; l.fillStyle = vgrad(l, [[0, 'rgba(24,20,48,0)'], [1, 'rgba(24,20,48,.3)']], y + 150 * s, y + 620 * s); l.fillRect(0, 0, W, H); l.globalCompositeOperation = 'source-over';
     if (light) { l.globalCompositeOperation = 'source-atop'; light(l); l.globalCompositeOperation = 'source-over'; l.globalAlpha = 1; }
@@ -158,6 +188,89 @@
     c.save(); c.lineCap = 'round'; c.lineWidth = 13 * s;
     for (let i = 0; i < 2; i++) { const u = (t * 0.22 + i / 2) % 1, yy = y - u * 110 * s, d = Math.sin(t * 1.3 + i * 2) * 16 * s; c.strokeStyle = `rgba(255,255,255,${0.26 * Math.sin(u * Math.PI)})`; c.beginPath(); c.moveTo(x, yy); c.bezierCurveTo(x + d, yy - 24 * s, x - d, yy - 48 * s, x + d * 0.5, yy - 74 * s); c.stroke(); }
     c.restore();
+  }
+  // ---------- 《夜航书店》的场景 ----------
+  function snow(c, t, n = 120, a = 0.85, clip) {
+    c.save(); if (clip) { c.beginPath(); clip(c); c.clip(); } c.fillStyle = '#fff';
+    for (let i = 0; i < n; i++) { const [x, y, z] = drops[i % 220], v = 34 + z * 60, yy = ((y * 760 + t * v) % 760) - 20, xx = (((x * 1360 + Math.sin(t * 0.6 + i) * 26 + t * 12) % 1360) + 1360) % 1360 - 40; c.globalAlpha = a * (0.35 + z * 0.65); c.beginPath(); c.arc(xx, yy, 1.4 + z * 3, 0, TAU); c.fill(); }
+    c.restore();
+  }
+  function snowTown(c, x, y, w, h, day) {
+    c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip(); rect(c, x, y, w, h, vgrad(c, day ? [[0, '#a9c3e2'], [1, '#fdf0e2']] : [[0, '#2b2f52'], [1, '#77709a']], y, y + h));
+    const q = rnd(17); for (let i = 0; i < 9; i++) { const bw = 70 + q() * 80, bx = x + (i / 9) * w - 20, bh = h * (0.25 + q() * 0.35), by = y + h - bh; rect(c, bx, by, bw, bh, day ? '#c3bccb' : '#454168'); rect(c, bx - 4, by - 7, bw + 8, 10, '#f6f5fb'); for (let j = 0; j < 6; j++) if (q() > 0.4) rect(c, bx + 10 + q() * (bw - 28), by + 16 + q() * bh * 0.7, 9, 12, day ? '#e9e4ee' : '#ffdf9f'); }
+    c.restore();
+  }
+  function lamp(c, x, y, s) { c.save(); c.translate(x, y); c.scale(s, s); rect(c, -3, -70, 6, 70, '#8a6a4a'); rr(c, -26, -6, 52, 9, 4); c.fillStyle = '#8a6a4a'; c.fill(); c.fillStyle = '#ffe9bd'; c.beginPath(); c.moveTo(-24, -112); c.lineTo(24, -112); c.lineTo(42, -64); c.lineTo(-42, -64); c.closePath(); c.fill(); c.restore(); glow(c, x, y - 80 * s, 330 * s, 'rgba(255,214,150,.55)'); }
+  Object.assign(BG, {
+    bookshop: { name: '夜航书店', light: tint('#ffd9a8', 0.08), draw(c, t) {
+      c.drawImage(still('bookshop', c => {
+        rect(c, 0, 0, W, H, vgrad(c, [[0, '#4b3b46'], [1, '#7d6259']])); shelf(c, 20, 30, 380, 6, 61); shelf(c, 880, 30, 380, 6, 88);
+        for (const x of [8, 400, 868, 1260]) rect(c, x, 10, 12, 580, '#4a332f');
+        snowTown(c, 452, 90, 376, 330); windowFrame(c, 452, 90, 376, 330, '#5b3f39', 2); rect(c, 434, 420, 412, 16, '#7a5749');
+        rect(c, 0, 590, W, 130, vgrad(c, [[0, '#96705b'], [1, '#54393a']], 590, 720)); rect(c, 0, 584, W, 8, '#c0967a');
+        for (let i = 0; i < 4; i++) rect(c, 512 - i * 3, 566 - i * 15, 104 + i * 5, 14, ['#6e8796', '#b0776c', '#cbb58c', '#83728f'][i]);
+      }), 0, 0);
+      snow(c, t, 90, 0.8, k => k.rect(459, 97, 362, 316)); lamp(c, 700, 584, 1.05); glow(c, 190, 60, 420, 'rgba(255,200,130,.28)'); glow(c, 1080, 60, 420, 'rgba(255,200,130,.28)');
+    } },
+    street: { name: '雪夜街角', light: tint('#5a5a92', 0.14), draw(c, t) {
+      c.drawImage(still('street', c => {
+        snowTown(c, 0, 0, W, 560); rect(c, 0, 190, 470, 380, '#4a3f58'); rect(c, -6, 176, 486, 20, '#f3f3fa');
+        rect(c, 40, 300, 250, 210, '#ffe2a6'); windowFrame(c, 40, 300, 250, 210, '#5d3f3c', 3); rect(c, 330, 290, 104, 280, '#6b443f'); rect(c, 346, 308, 72, 130, '#ffd993');
+        c.fillStyle = '#37304a'; rr(c, 72, 226, 330, 48, 8); c.fill(); c.fillStyle = '#ffe6b3'; c.font = '30px serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('夜 航 书 店', 237, 251);
+        rect(c, 0, 560, W, 160, vgrad(c, [[0, '#d5d6ec'], [1, '#8f91b8']], 560, 720)); c.strokeStyle = '#7f82a8'; c.lineWidth = 5; for (const y of [628, 664]) { c.beginPath(); c.moveTo(0, y); c.lineTo(W, y - 14); c.stroke(); }
+        rect(c, 1030, 170, 10, 400, '#2d2a42'); c.fillStyle = '#fff0c4'; rr(c, 1012, 128, 46, 50, 10); c.fill(); rect(c, 1006, 120, 58, 10, '#f6f5fb');
+      }), 0, 0);
+      glow(c, 1035, 152, 360, 'rgba(255,224,165,.6)', 0.9); glow(c, 165, 420, 420, 'rgba(255,210,140,.4)'); glow(c, 1035, 600, 260, 'rgba(255,224,165,.3)'); snow(c, t, 200);
+    } },
+    tram: { name: '末班电车', light: tint('#ffe3c0', 0.06), draw(c, t) { tram(c, t); } },
+    workshop: { name: '旧印刷所', light: tint('#ffcf9a', 0.1), draw(c, t) {
+      c.drawImage(still('workshop', c => {
+        rect(c, 0, 0, W, H, vgrad(c, [[0, '#51464d'], [1, '#85695b']])); c.strokeStyle = 'rgba(40,28,34,.25)'; c.lineWidth = 2; for (let y = 0; y < 590; y += 42) { c.beginPath(); c.moveTo(0, y); c.lineTo(W, y); c.stroke(); for (let x = (y / 42 % 2) * 46; x < W; x += 92) { c.beginPath(); c.moveTo(x, y); c.lineTo(x, y + 42); c.stroke(); } }
+        const q = rnd(4); for (let r = 0; r < 6; r++) for (let k = 0; k < 9; k++) { const x = 40 + k * 44, y = 180 + r * 60; rect(c, x, y, 40, 54, '#6a4836'); rect(c, x + 3, y + 3, 34, 48, '#3f2c26'); for (let i = 0; i < 6; i++) rect(c, x + 5 + (i % 3) * 11, y + 8 + (i > 2 ? 21 : 0), 8, 13, q() > 0.5 ? '#b9b3b0' : '#8d8784'); }
+        rect(c, 850, 250, 320, 320, '#33363f'); rect(c, 830, 540, 360, 40, '#23252d'); c.fillStyle = '#454954'; rr(c, 870, 200, 280, 90, 18); c.fill(); c.strokeStyle = '#8f7a4c'; c.lineWidth = 6; c.stroke();
+        c.strokeStyle = '#6b6470'; c.lineWidth = 2; c.beginPath(); c.moveTo(0, 70); c.quadraticCurveTo(640, 118, W, 64); c.stroke();
+        rect(c, 0, 590, W, 130, vgrad(c, [[0, '#6e5547'], [1, '#3b2c2b']], 590, 720));
+      }), 0, 0);
+      for (let i = 0; i < 9; i++) { c.save(); c.translate(90 + i * 138, 84 + Math.sin(i / 8 * Math.PI) * 16); c.rotate(Math.sin(t * 0.8 + i) * 0.035); rect(c, -34, 0, 68, 88, '#f7f1e6'); rect(c, -4, -6, 8, 14, '#a57c58'); c.fillStyle = 'rgba(120,110,130,.4)'; for (let j = 0; j < 4; j++) { c.beginPath(); c.ellipse(-8 + (j % 2) * 16, 20 + j * 16, 4, 7, 0.2, 0, TAU); c.fill(); } c.restore(); }
+      wheel(c, 1192, 380, 104, t * 0.5); glow(c, 640, 40, 640, 'rgba(255,208,140,.42)');
+    } },
+    room: { name: '梧桐巷·她的房间', light: tint('#ffb98a', 0.12), draw(c, t) { room(c, t, false); } },
+    room_day: { name: '梧桐巷·雪后清晨', light: tint('#fff3e2', 0.08), draw(c, t) { room(c, t, true); } },
+    gallery: { name: '毕业展', light: tint('#ffffff', 0.05), draw(c, t) {
+      c.drawImage(still('gallery', c => {
+        rect(c, 0, 0, W, H, vgrad(c, [[0, '#e6e2ea'], [1, '#f8f4f1']])); rect(c, 0, 560, W, 160, vgrad(c, [[0, '#cfc4c0'], [1, '#a99b9b']], 560, 720)); rect(c, 0, 554, W, 7, '#b9adb0');
+        const q = rnd(8), pal = ['#8aa4b8', '#d9a59a', '#b7a7c9', '#cdbf8d', '#93b3a2']; for (const [x, w, h] of [[70, 200, 250], [310, 140, 180], [1010, 200, 250]]) { rect(c, x, 150, w, h, '#fff'); c.strokeStyle = '#8f8590'; c.lineWidth = 5; c.strokeRect(x, 150, w, h); for (let i = 0; i < 9; i++) { c.globalAlpha = 0.6; c.fillStyle = pal[q() * 5 | 0]; c.beginPath(); c.ellipse(x + 30 + q() * (w - 60), 180 + q() * (h - 60), 14 + q() * 26, 10 + q() * 20, q() * 3, 0, TAU); c.fill(); } c.globalAlpha = 1; }
+        rect(c, 480, 470, 230, 150, '#fdfbfa'); rect(c, 468, 458, 254, 14, '#ddd3d4'); c.fillStyle = '#fffdf8'; c.strokeStyle = '#8d7f86'; c.lineWidth = 2; for (const s of [-1, 1]) { c.beginPath(); c.moveTo(595, 456); c.quadraticCurveTo(595 + s * 44, 430, 595 + s * 92, 442); c.lineTo(595 + s * 84, 398); c.quadraticCurveTo(595 + s * 42, 386, 595, 410); c.closePath(); c.fill(); c.stroke(); }
+      }), 0, 0);
+      c.save(); c.globalAlpha = 0.35 + Math.sin(t * 0.4) * 0.06; c.fillStyle = '#fff6da'; for (const x of [180, 560, 940]) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x + 110, 0); c.lineTo(x + 330, H); c.lineTo(x + 120, H); c.fill(); } c.restore(); motes(c, t, 640, 360);
+    } },
+  });
+  function motes(c, t, x, y) { for (let i = 0; i < 22; i++) { const [a, b, z] = drops[i + 40], u = (t * 0.03 + a) % 1; glow(c, x - 560 + b * 1120 + Math.sin(t * 0.5 + i) * 20, y + 330 - u * 660, 4 + z * 5, 'rgba(255,236,190,.9)', Math.sin(u * Math.PI) * 0.7); } }
+  function wheel(c, x, y, r, a) { c.save(); c.translate(x, y); c.rotate(a); c.strokeStyle = '#2b2d36'; c.lineWidth = 16; c.beginPath(); c.arc(0, 0, r, 0, TAU); c.stroke(); c.lineWidth = 9; for (let i = 0; i < 6; i++) { c.rotate(TAU / 6); c.beginPath(); c.moveTo(0, 0); c.lineTo(r, 0); c.stroke(); } c.fillStyle = '#9a8450'; c.beginPath(); c.arc(0, 0, 17, 0, TAU); c.fill(); c.restore(); }
+  function tram(c, t) {
+    rect(c, -40, -40, W + 80, H + 80, '#8a7a72');
+    for (const x of [40, 460, 880]) {
+      c.save(); c.beginPath(); c.rect(x, 110, 360, 300); c.clip(); rect(c, x, 110, 360, 300, vgrad(c, [[0, '#24284a'], [1, '#625e8a']], 110, 410));
+      for (let i = 0; i < 9; i++) { const px = (((i * 210 - t * 150) % 1890) + 1890) % 1890 - 300, bh = 90 + (i * 53) % 90; rect(c, px, 410 - bh, 150, bh, '#3a3860'); rect(c, px - 3, 405 - bh, 156, 8, '#e9e9f6'); for (let j = 0; j < 4; j++) if ((i + j) % 3) rect(c, px + 16 + j * 32, 430 - bh, 12, 16, '#ffdc98'); }
+      for (let i = 0; i < 4; i++) { const px = (((i * 520 - t * 330) % 2080) + 2080) % 2080 - 300; rect(c, px, 170, 8, 250, '#1d1f38'); glow(c, px + 4, 170, 130, 'rgba(255,222,160,.8)'); }
+      for (let i = 0; i < 50; i++) { const [a, b, z] = drops[i], yy = 110 + ((b * 300 + t * (40 + z * 50)) % 300), xx = (((a * 1400 - t * (170 + z * 160)) % 1400) + 1400) % 1400; c.fillStyle = `rgba(255,255,255,${0.4 + z * 0.5})`; c.beginPath(); c.arc(xx, yy, 1.4 + z * 2.2, 0, TAU); c.fill(); }
+      c.restore();
+    }
+    c.drawImage(still('tram', c => {
+      c.strokeStyle = '#d8cbbb'; c.lineWidth = 16; for (const x of [40, 460, 880]) c.strokeRect(x, 110, 360, 300);
+      rect(c, 0, 0, W, 60, '#b9aa9c'); rect(c, 0, 58, W, 6, '#7a6a62'); c.fillStyle = '#fff3d6'; rr(c, 260, 18, 300, 20, 10); c.fill(); rr(c, 720, 18, 300, 20, 10); c.fill();
+      rect(c, 0, 470, W, 250, vgrad(c, [[0, '#6f8a78'], [1, '#3f5550']], 470, 720)); rect(c, 0, 462, W, 12, '#8ea794'); c.strokeStyle = 'rgba(30,48,42,.35)'; c.lineWidth = 3; for (let x = 0; x < W; x += 160) { c.beginPath(); c.moveTo(x, 474); c.lineTo(x, H); c.stroke(); }
+    }), 0, 0);
+    glow(c, 410, 28, 420, 'rgba(255,232,190,.4)'); glow(c, 870, 28, 420, 'rgba(255,232,190,.4)');
+    for (let i = 0; i < 7; i++) { c.save(); c.translate(90 + i * 184, 62); c.rotate(Math.sin(t * 1.5 + i * 0.4) * 0.1); rect(c, -3, 0, 6, 52, '#e6dccf'); c.strokeStyle = '#efe7da'; c.lineWidth = 6; c.beginPath(); c.arc(0, 70, 18, 0, TAU); c.stroke(); c.restore(); }
+  }
+  function room(c, t, day) {
+    c.drawImage(still(day ? 'room_day' : 'room', c => {
+      rect(c, 0, 0, W, H, vgrad(c, day ? [[0, '#d9cfd8'], [1, '#f0e2da']] : [[0, '#40344a'], [1, '#745763']])); snowTown(c, 150, 80, 420, 340, day); windowFrame(c, 150, 80, 420, 340, day ? '#fbf5ee' : '#58444e', 2);
+      c.fillStyle = day ? 'rgba(255,255,255,.75)' : 'rgba(150,120,150,.55)'; for (const [x, w] of [[104, 62], [554, 62]]) { c.beginPath(); c.moveTo(x, 58); c.lineTo(x + w, 58); c.quadraticCurveTo(x + w - 14, 260, x + w + 6, 470); c.lineTo(x - 6, 470); c.closePath(); c.fill(); }
+      shelf(c, 930, 70, 300, 4, 33); c.fillStyle = day ? '#bda9b8' : '#5c4658'; rr(c, 700, 430, 520, 190, 34); c.fill(); c.fillStyle = day ? '#cdbbc8' : '#6d5367'; rr(c, 676, 510, 566, 110, 30); c.fill(); rect(c, 0, 612, W, 108, day ? '#cbb09f' : '#4d383c'); c.fillStyle = day ? '#efe3da' : '#8a6d74'; c.beginPath(); c.ellipse(560, 672, 430, 38, 0, 0, TAU); c.fill();
+    }), 0, 0);
+    if (!day) snow(c, t, 90, 0.8, k => k.rect(157, 87, 406, 326)); if (day) { glow(c, 340, 230, 620, 'rgba(255,232,196,.16)'); motes(c, t, 640, 360); } else { lamp(c, 850, 500, 1.25); glow(c, 850, 400, 640, 'rgba(255,186,120,.3)', flicker(t)); }
   }
   function flicker(t) { return 0.82 + Math.sin(t * 9) * 0.05 + Math.sin(t * 13.7) * 0.05 + Math.sin(t * 2.3) * 0.05; }
   function onAir(c, x, y, t) {
@@ -279,12 +392,44 @@
     } },
   };
 
+  Object.assign(CG, {
+    page: { title: '第四十七页', char: 'xu', camera: [[640, 430, 1.32], [640, 330, 1.06], 11], variants: [{ name: '低头', expr: 'surprise', turn: -0.2, tilt: -0.04, ly: 0.9 }, { name: '笑意', expr: 'smile', turn: 0.15, tilt: 0.04 }, { name: '脸红', expr: 'shy', turn: 0.25, tilt: 0.05 }], draw(c, t, v) {
+      BG.bookshop.draw(c, t); person(c, 'xu', { ...v, pose: 'book' }, t, 640, 270, 0.98, sideLight('#ffcf94', 0.3, '#5a5588', 0.26)); lamp(c, 980, 700, 1.5); motes(c, t, 640, 330);
+    } },
+    tram: { title: '末班电车', char: 'xu', camera: [[640, 360, 1.0], [600, 330, 1.24], 14], variants: [{ name: '睡着', expr: 'closed', turn: 0.35, tilt: 0.24 }, { name: '醒来', expr: 'surprise', turn: 0.3, tilt: 0.1 }], draw(c, t, v) {
+      tram(c, t); const bump = Math.sin(t * 6.3) * 1.2 + Math.sin(t * 2.1) * 1.6, pass = Math.max(0, Math.sin(t * 1.3)) ** 6;
+      person(c, 'xu', v, t * 0.8, 560, 330 + bump, 1.0, l => { sideLight('#ffe2b4', 0.16, '#4d4f86', 0.3)(l); l.globalAlpha = 0.2 * pass; l.fillStyle = '#ffe9bd'; l.fillRect(0, 0, W, H); });
+      // 前景：主角的肩膀和围巾
+      c.save(); c.translate(0, bump); c.fillStyle = '#4b5468'; c.strokeStyle = '#2a3040'; c.lineWidth = 3; c.beginPath(); c.moveTo(668, 780); c.bezierCurveTo(668, 600, 690, 520, 800, 486); c.bezierCurveTo(900, 456, 980, 450, 1040, 400); c.lineTo(1340, 400); c.lineTo(1340, 780); c.closePath(); c.fill(); c.stroke();
+      c.fillStyle = '#b8686a'; c.strokeStyle = '#6f3a44'; c.beginPath(); c.moveTo(930, 470); c.bezierCurveTo(1000, 380, 1130, 350, 1340, 350); c.lineTo(1340, 470); c.bezierCurveTo(1180, 460, 1060, 480, 980, 540); c.closePath(); c.fill(); c.stroke(); c.strokeStyle = 'rgba(255,225,215,.4)'; c.lineWidth = 7; for (const d of [0, 26]) { c.beginPath(); c.moveTo(985 + d, 500 - d); c.bezierCurveTo(1080, 420 - d, 1180, 396 - d, 1340, 392 - d); c.stroke(); } c.restore();
+    } },
+    press: { title: '一个错字', char: 'xu', camera: [[700, 380, 1.2], [620, 350, 1.04], 11], variants: [{ name: '挑字', expr: 'serious', turn: -0.3, tilt: -0.05, ly: 0.8 }, { name: '抬头', expr: 'surprise', turn: 0.1, ink: 1 }, { name: '别动', expr: 'shy', turn: 0.2, tilt: 0.05, ink: 2 }], draw(c, t, v) {
+      BG.workshop.draw(c, t); const X = 600, Y = 268;
+      person(c, 'xu', { ...v, outfit: 'sweater' }, t, X, Y, 0.98, l => {
+        sideLight('#ffcd92', 0.26, '#5b5a80', 0.24)(l);
+        if (v.ink) { l.globalAlpha = v.ink > 1 ? 0.5 : 0.8; l.fillStyle = '#2a2632'; l.save(); l.translate(X + 52 + v.turn * 15, Y + 58 + Math.sin(t * 1.55 + 0.8) * 2); l.rotate(-0.35); l.beginPath(); l.ellipse(0, 0, v.ink > 1 ? 21 : 17, v.ink > 1 ? 10 : 5, 0, 0, TAU); l.fill(); l.restore(); }
+      });
+      // 前景：排字盘与来回的墨辊
+      rect(c, -40, 590, W + 80, 180, vgrad(c, [[0, '#4c4f5a'], [1, '#22242b']], 590, 720)); rect(c, -40, 586, W + 80, 7, '#8d92a1');
+      for (let r = 0; r < 3; r++) for (let i = 0; i < 26; i++) { c.fillStyle = (i * 7 + r * 5) % 4 ? '#b9b7bd' : '#8f8d95'; c.fillRect(300 + i * 26 - r * 5, 610 + r * 32, 21, 26); c.fillStyle = 'rgba(30,28,38,.55)'; c.fillRect(305 + i * 26 - r * 5, 616 + r * 32, 11, 3); c.fillRect(308 + i * 26 - r * 5, 622 + r * 32, 5, 9); }
+      const rx = 640 + Math.sin(t * 0.9) * 330; c.fillStyle = '#26232d'; rr(c, rx - 34, 596, 68, 116, 18); c.fill(); c.fillStyle = 'rgba(190,185,215,.35)'; c.fillRect(rx - 18, 604, 9, 100); rect(c, rx - 5, 560, 10, 40, '#9a8450');
+    } },
+    snow: { title: '雪落下的声音', char: 'xu', camera: [[640, 360, 1.0], [650, 290, 1.34], 13], variants: [{ name: '伞下', expr: 'tender', turn: -0.15, tilt: 0.03 }, { name: '靠近', expr: 'closed', turn: -0.1, tilt: -0.08, near: 1 }], draw(c, t, v) {
+      BG.street.draw(c, t); const k = v.near ? 1.16 : 1;
+      c.save(); c.translate(690, v.near ? 214 : 190); c.rotate(v.near ? 0.26 : 0.04 + Math.sin(t * 0.8) * 0.015); rect(c, -4, -110, 8, 560, '#5b4a50'); c.fillStyle = '#7d5a74'; c.strokeStyle = '#46314a'; c.lineWidth = 3; c.beginPath(); c.moveTo(-360, 8); c.bezierCurveTo(-300, -190, 300, -190, 360, 8); for (let i = 0; i < 4; i++) c.quadraticCurveTo(270 - i * 180, -26, 180 - i * 180, 8); c.closePath(); c.fill(); c.stroke(); for (const x of [-180, 0, 180]) { c.beginPath(); c.moveTo(0, -142); c.quadraticCurveTo(x * 0.9, -110, x, 8); c.stroke(); } c.fillStyle = 'rgba(255,255,255,.85)'; c.beginPath(); c.ellipse(-60, -128, 130, 13, -0.06, 0, TAU); c.fill(); c.restore();
+      person(c, 'xu', { ...v, pose: v.near ? 'chest' : null, wind: 0.05 }, t, 640, v.near ? 318 : 292, k, sideLight('#ffdfae', 0.3, '#4a4a86', 0.36)); glow(c, 1035, 200, 620, 'rgba(255,218,160,.2)'); snow(c, t + 9, 70, 0.9);
+    } },
+    morning: { title: '雪后的早安', char: 'xu', camera: [[640, 420, 1.28], [620, 340, 1.06], 11], variants: [{ name: '早安', expr: 'tender', turn: -0.2, tilt: -0.03 }, { name: '得意', expr: 'tease', turn: 0.15, tilt: 0.05 }], draw(c, t, v) {
+      room(c, t, true); person(c, 'xu', { ...v, outfit: 'sweater', pose: 'mug' }, t, 660, 280, 1.0, sideLight('#b7a6c4', 0.24, '#fff0cf', 0.42)); glow(c, 340, 230, 520, 'rgba(255,232,196,.12)');
+    } },
+  });
+
   function drawBG(c, id, t) { (BG[id] || BG.black).draw(c, t); }
   function drawCG(c, id, vi, t, camT = null, talk) {
     const g = CG[id]; let v = g.variants[vi] || g.variants[0]; if (talk !== undefined) v = { ...v, talk }; c.save(); if (camT !== null && g.camera) cam(c, camT, ...g.camera); g.draw(c, t, v); c.restore();
   }
   function drawSprite(c, id, P, t, x, bgId, alpha) {
-    const light = (BG[bgId] || BG.black).light; c.save(); c.globalAlpha = alpha; person(c, id, P, t, x, 236, 0.9, light); c.restore();
+    const light = (BG[bgId] || BG.black).light; c.save(); c.globalAlpha = alpha; person(c, id, { ...P, px: x }, t, x, 236, 0.9, light); c.restore();
   }
   window.Scenes = { W, H, BG, CG, drawBG, drawCG, drawSprite, ease };
 })();
