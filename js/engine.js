@@ -32,7 +32,7 @@
     } else if (mode === 'title') {
       GAME.title(ctx, now);
     } else if (S) {
-      const speaking = line && line.shown < line.full.length ? byName[line.who] : null; bgT += dt; cgT += dt;
+      const speaking = line && (line.shown < line.full.length || Sound.Voice.busy()) ? byName[line.who] : null; bgT += dt; cgT += dt;
       if (S.cg) Scenes.drawCG(ctx, S.cg[0], S.cg[1], now, cgT, speaking && speaking === CG[S.cg[0]].char ? 1 : 0);
       else {
         Scenes.drawBG(ctx, S.bg, now);
@@ -187,5 +187,5 @@
   function fit() { scale = Math.min(innerWidth / W, innerHeight / H); $('#stage').style.transform = `scale(${scale}) translate(-50%, -50%)`; }
   window.addEventListener('resize', fit); fit();
   Sound.setVol({ bgm: conf.bgm, se: conf.se, voice: conf.voice }); Sound.play(GAME.titleBgm); refreshTitle(); if (CustomCG.errors.length) toast(CustomCG.errors[0]);
-  requestAnimationFrame(paint);
+  Scenes.preload().then(() => requestAnimationFrame(paint));
 })();

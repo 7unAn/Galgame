@@ -59,9 +59,9 @@
 
 《夜航书店》支持图片立绘和逐句语音。文件不存在时，游戏会自动改用代码绘制的人物，并且不播放人声。这两个文件夹已写进 `.gitignore`，不会上传到公开仓库：
 
-- `assets/xu/`：`normal.png` `smile.png` `shy.png` `surprise.png` `closed.png`，1024×1536 透明背景
+- `assets/xu/`：1024×1536 透明背景的 `normal` `closed` `smile` `shy` `surprise` `laugh` `tender` `tease` `sad` `serious`，以及口型 `talk1` `talk2`（都是 PNG）。放好后运行 `python3 tools/pack-art.py` 打包，立绘就会转头、呼吸、眨眼、动嘴，头发和耳环带物理摆动。动作参数在 `js/art.js` 的 `CHARS.xu.art.rig`
 - `assets/voice/xu/`：`xu01.mp3` 到 `xu53.mp3`，日语台词和语气见 `js/voice-bookstore.js`
 
 ## 文件
 
-`js/art.js` 人物绘制，`js/scenes.js` 背景与 CG，`js/custom-cg.js` 自定义素材，`js/audio.js` 声音，`js/engine.js` 主程序。
+`js/art.js` 人物绘制，`js/scenes.js` 背景与 CG，`js/rig.js` 图片立绘的动作系统，`js/custom-cg.js` 自定义素材，`js/audio.js` 声音，`js/engine.js` 主程序。

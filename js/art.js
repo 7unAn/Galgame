@@ -36,8 +36,22 @@
     name: '许知遥', long: false, bun: true, seed: 0.8, outfit: 'coat', skin: '#fdeae1', skinSh: '#e6bdb4', line: '#6d4a55',
     hair: ['#40363a', '#6a5b5c', '#b9a6a0', '#524648'], hairLine: '#2f2629',
     iris: ['#3d3234', '#857069', '#cbb7a8'], lip: '#c26a72',
-    // 图片立绘；文件不存在时自动改用代码绘制。eyes 是画布 1024×1536 上双眼的范围，用来单独替换成闭眼
-    art: { base: 'assets/xu/', h: 1152, top: -40, x: 16, eyes: [386, 338, 200, 86], files: { normal: 'normal.png', smile: 'smile.png', laugh: 'smile.png', tender: 'smile.png', tease: 'smile.png', shy: 'shy.png', surprise: 'surprise.png', closed: 'closed.png' } },
+    // 图片立绘；文件不存在时自动改用代码绘制。坐标是立绘原图（1024×1536）的像素位置，含义见 js/rig.js
+    art: {
+      base: 'assets/xu/', cx: 490, eyeY: 381, unit: 0.833, eyes: [386, 338, 200, 86],
+      files: { normal: 'normal', smile: 'smile', shy: 'shy', surprise: 'surprise', closed: 'closed', laugh: 'laugh', tender: 'tender', tease: 'tease', sad: 'sad', serious: 'serious', talk1: 'talk1', talk2: 'talk2' },
+      instead: { laugh: 'smile', tender: 'smile', tease: 'smile', sad: 'normal', serious: 'normal', talk1: 'normal', talk2: 'surprise' },
+      rig: {
+        face: { cx: 490, cy: 350, rx: 175, ry: 215 }, neck: [500, 575], waist: 1010, eyes: [386, 338, 200, 86], mouth: [440, 440, 100, 62],
+        swing: [
+          { root: [372, 330], tip: [352, 620], width: 46, stiff: 46, damp: 5, max: 16, gain: 1 },
+          { root: [612, 330], tip: [632, 620], width: 46, stiff: 42, damp: 5, max: 16, gain: 1 },
+          { root: [490, 210], tip: [450, 335], width: 80, stiff: 90, damp: 9, max: 5, gain: 0.3, idle: 0.5 },
+          { root: [380, 960], tip: [350, 1300], width: 120, stiff: 26, damp: 5, max: 10, on: 'body', idle: 1.6 },
+          { root: [640, 960], tip: [670, 1300], width: 120, stiff: 24, damp: 5, max: 10, on: 'body', idle: 1.6 },
+        ],
+      },
+    },
   };
 
   function blinkAt(t, seed) {

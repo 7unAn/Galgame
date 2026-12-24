@@ -70,40 +70,36 @@
   function shelf(c, x, y, w, rows, seed) { const q = rnd(seed), pal = ['#8e4a3f', '#3f6160', '#b98b52', '#4b4a70', '#c9b79a', '#6b3f4d']; for (let r = 0; r < rows; r++) { const yy = y + r * 92; rect(c, x, yy + 76, w, 10, '#3a2620'); let xx = x + 6; while (xx < x + w - 18) { const bw = 9 + q() * 13, bh = 44 + q() * 28; rect(c, xx, yy + 76 - bh, bw, bh, pal[q() * pal.length | 0]); xx += bw + 2; } } }
 
   /** 把角色画到独立图层，再叠加场景光，最后合成到画面 */
-  // 图片立绘：CHARS[id].art = { base, files: {表情: 文件名}, eyes, h, top, x }。图片没有加载好时退回代码绘制
-  const spriteCache = {}, faces = {};
+  // 图片立绘：有打包好的图（assets/xu/pack.js）时用动作系统，只有 PNG 时整张轻微摆动，都没有时退回代码绘制
+  const spriteCache = {};
   function sprite(id, expr) {
-    const A = Art.CHARS[id].art; if (!A) return null;
-    const f = A.files[expr] || A.files.normal, k = A.base + f;
-    if (!spriteCache[k]) { const im = new Image(); im.src = k; spriteCache[k] = im; }
-    return spriteCache[k].complete && spriteCache[k].naturalWidth ? spriteCache[k] : null;
+    const A = Art.CHARS[id].art, pack = (window.ART_PACK || {})[id]; if (!A) return null;
+    const get = name => { const k = id + name; if (!spriteCache[k]) { const im = spriteCache[k] = new Image(); im.src = pack ? pack[name] || '' : A.base + name + '.png'; } const im = spriteCache[k]; return im.complete && im.naturalWidth ? im : null; };
+    if (pack) { let n = expr; while (n !== 'normal' && !pack[n]) n = A.instead[n] || 'normal'; return get(n); }
+    return get(A.files[expr] || 'normal') || get(A.instead[expr] || 'normal') || get('normal');
   }
-  // 逐条错位绘制，做出呼吸和轻微摆动；越靠上幅度越大
+  // 打包的立绘在启动时全部载入，避免第一次换表情时闪出代码绘制的人物
+  function preload() {
+    const jobs = []; for (const id in window.ART_PACK || {}) for (const n in window.ART_PACK[id]) { const im = spriteCache[id + n] = new Image(); im.src = window.ART_PACK[id][n]; jobs.push(im.decode().catch(() => console.warn(`立绘 ${id}/${n} 无法载入`))); }
+    return Promise.all(jobs);
+  }
   function strips(l, im, x, y, w, h, t) {
     const n = 90, sh = im.naturalHeight / n, breath = Math.sin(t * 1.5) * 0.0035;
-    for (let i = 0; i < n; i++) { const k = 1 - i / n, dx = Math.sin(t * 0.7 + k * 1.3) * 2.6 * k * k, dy = -breath * h * k; l.drawImage(im, 0, i * sh, im.naturalWidth, sh, x - w / 2 + dx, y + i * h / n + dy, w, h / n + 1); }
+    for (let i = 0; i < n; i++) { const k = 1 - i / n, dx = Math.sin(t * 0.7 + k * 1.3) * 2.6 * k * k; l.drawImage(im, 0, i * sh, im.naturalWidth, sh, x + dx, y + i * h / n - breath * h * k, w, h / n + 1); }
   }
-  // 眨眼时只把双眼区域换成闭眼图，边缘羽化，避免头发跟着闪动
-  const blinks = {};
-  function blinkFrame(id, expr, im) {
-    const shut = sprite(id, 'closed'), key = id + im.src; if (!shut) return null; if (blinks[key]) return blinks[key];
-    const make = () => { const v = document.createElement('canvas'); v.width = im.naturalWidth; v.height = im.naturalHeight; return v; };
-    const [x, y, w, h] = Art.CHARS[id].art.eyes, eyes = make(), e = eyes.getContext('2d'), out = make(), o = out.getContext('2d');
-    e.filter = 'blur(6px)'; e.fillRect(x + 8, y + 8, w - 16, h - 16); e.filter = 'none'; e.globalCompositeOperation = 'source-in'; e.drawImage(shut, 0, 0);
-    o.drawImage(im, 0, 0); o.drawImage(eyes, 0, 0); out.naturalWidth = out.width; out.naturalHeight = out.height; return blinks[key] = out;
-  }
-  function portrait(l, id, P, t) {
-    const A = Art.CHARS[id].art, now = sprite(id, P.expr); if (!now) return false;
-    const w = A.h * now.naturalWidth / now.naturalHeight, X = P.px + (A.x || 0), f = faces[id] = faces[id] || { im: now, from: null, at: t };
-    if (f.im !== now) { f.from = f.im; f.im = now; f.at = t; }
-    const k = Math.min(1, Math.max(0, (t - f.at) / 0.25)), shut = A.eyes && P.expr !== 'closed' && Art.blinkAt(t, 0.8) < 0.5 && blinkFrame(id, P.expr, now);
-    if (k < 1 && f.from) { strips(l, f.from, X, A.top, w, A.h, t); l.globalAlpha = k; }
-    strips(l, shut || now, X, A.top, w, A.h, t); l.globalAlpha = 1; return true;
+  function portrait(l, id, P, t, x, y, s) {
+    const A = Art.CHARS[id].art, face = sprite(id, P.expr); if (!face) return false;
+    const u = A.unit * s, place = { x: x - A.cx * u, y: y + 18 * s - A.eyeY * u, u };
+    if ((window.ART_PACK || {})[id] && window.Rig) {
+      const shut = sprite(id, 'closed'), half = sprite(id, 'talk1'), open = sprite(id, 'talk2'); if (!shut || !half || !open) return false;
+      const out = Rig.render(id, A.rig, { face, shut, half, open }, P, t, place, [W, H]); if (out) { l.drawImage(out, 0, 0); return true; }
+    }
+    strips(l, face, place.x, place.y, face.naturalWidth * u, face.naturalHeight * u, t); return true;
   }
   function person(c, id, P, t, x, y, s, light) {
     const l = layerCv.getContext('2d');
     l.setTransform(1, 0, 0, 1, 0, 0); l.globalCompositeOperation = 'source-over'; l.globalAlpha = 1; l.clearRect(0, 0, W, H);
-    if (!(P.px !== undefined && Art.CHARS[id].art && portrait(l, id, P, t))) { l.save(); l.translate(x, y); l.scale(s, s); Art.draw(l, id, P, t); l.restore(); }
+    if (!(Art.CHARS[id].art && portrait(l, id, P, t, x, y, s))) { l.save(); l.translate(x, y); l.scale(s, s); Art.draw(l, id, P, t); l.restore(); }
     // 全身由上到下渐暗，让人物有体积感
     l.globalCompositeOperation = 'source-atop'; l.fillStyle = vgrad(l, [[0, 'rgba(24,20,48,0)'], [1, 'rgba(24,20,48,.3)']], y + 150 * s, y + 620 * s); l.fillRect(0, 0, W, H); l.globalCompositeOperation = 'source-over';
     if (light) { l.globalCompositeOperation = 'source-atop'; light(l); l.globalCompositeOperation = 'source-over'; l.globalAlpha = 1; }
@@ -429,7 +425,7 @@
     const g = CG[id]; let v = g.variants[vi] || g.variants[0]; if (talk !== undefined) v = { ...v, talk }; c.save(); if (camT !== null && g.camera) cam(c, camT, ...g.camera); g.draw(c, t, v); c.restore();
   }
   function drawSprite(c, id, P, t, x, bgId, alpha) {
-    const light = (BG[bgId] || BG.black).light; c.save(); c.globalAlpha = alpha; person(c, id, { ...P, px: x }, t, x, 236, 0.9, light); c.restore();
+    const light = (BG[bgId] || BG.black).light; c.save(); c.globalAlpha = alpha; person(c, id, P, t, x, 236, 0.9, light); c.restore();
   }
-  window.Scenes = { W, H, BG, CG, drawBG, drawCG, drawSprite, ease };
+  window.Scenes = { preload, W, H, BG, CG, drawBG, drawCG, drawSprite, ease };
 })();
