@@ -145,7 +145,8 @@
     const S = states[id] = states[id] || { cast: cast.map(r => actor(r, w, h, t)), data: new Float32Array((NX + 1) * (NY + 1) * 4), face: imgs.face, from: imgs.face, at: -9 };
     if (S.face !== imgs.face) { S.from = S.face; S.face = imgs.face; S.at = t; }
     // P.shut：眼皮先慢慢沉下来，再一下合上；睁开时反过来，稍快
-    const dt = t - (S.now === undefined ? t + 1 : S.now); S.now = t; S.shut = dt < 0 ? +!!P.shut : clamp(S.shut + (P.shut ? Math.min(dt, 0.1) / 0.6 : -Math.min(dt, 0.1) / 0.4), 0, 1);
+    // 换到本来就闭着眼的图时先不睁开，等换回睁眼的图再睁
+    const dt = t - (S.now === undefined ? t + 1 : S.now), hold = P.shut || (S.shut > 0 && imgs.shut === imgs.face); S.now = t; S.shut = dt < 0 ? +!!P.shut : clamp(S.shut + (hold ? Math.min(dt, 0.1) / 0.6 : -Math.min(dt, 0.1) / 0.4), 0, 1);
     const D = S.data; for (let j = 0, n = 0; j <= NY; j++) for (let i = 0; i <= NX; i++) { const x = line(i, NX, w, R.scene), y = line(j, NY, h, R.scene); D[n++] = x; D[n++] = y; D[n++] = x / w; D[n++] = y / h; }
     S.w = w; S.h = h; S.place = place;
     cast.forEach((r, k) => { const A = S.cast[k]; step(A, r, r.who ? { ...P, talk: P.speaker === r.who ? 1 : 0 } : P, t); bend(A, r, D, w, h); });
