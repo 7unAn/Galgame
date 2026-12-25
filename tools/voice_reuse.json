@@ -1,0 +1,19 @@
+[
+  {"no":1,"old":"sumian-j0xpzy","new":"sumian-1oh782m","mode":"listen","note":"若开头只是空白，可在副本里缩短，保留「それは」后短停。若开口拖长、语速慢，建议重录。"},
+  {"no":2,"old":"xinghe-11qhuox","new":"xinghe-1e0kbz4","mode":"listen","note":"「それ」后轻顿可以保留。若听成先单独喊「それ！」再解释，建议重录。"},
+  {"no":3,"old":"xu-7mso49","new":"xu-8y4loa","mode":"synthesize","note":"「うん、私も」一口气轻声回应，把回味留给「あのページから」。"},
+  {"no":4,"old":"xu-1bi5lxz","new":"xu-1jbcdjr","mode":"listen","note":"短暂语塞符合情境。若只有前导静音可缩短副本，若「それで」本身拖沓则重录。"},
+  {"no":5,"old":"xu-awjfzc","new":"xu-7kk6lx","mode":"synthesize","note":"前句收住后轻快接「手、貸して？」。尾音轻抬，别读成命令。"},
+  {"no":6,"old":"xinghe-185hql7","new":"xinghe-8drx0a","mode":"auto","note":"保留压低声音掩饰害羞的感觉。"},
+  {"no":7,"old":"xinghe-1e519rb","new":"xinghe-1b5jz6u","mode":"auto","note":"保留笑意和第二次重复的力度。"},
+  {"no":8,"old":"xinghe-16ptjgf","new":"xinghe-1lebaou","mode":"synthesize","note":"小声先说「ごめん」，再停一下，后面连贯解释。"},
+  {"no":9,"old":"xinghe-tflesd","new":"xinghe-1mi62zh","mode":"listen","note":"若轻声渐弱，可缩短前导空白并保留尾韵。若读成斩钉截铁的断句，重录。"},
+  {"no":10,"old":"xinghe-k77ru8","new":"xinghe-9z8gs1","mode":"listen","note":"连前一句「三、二」一起听。「今度は」后若明显停住或换气，重录。"},
+  {"no":11,"old":"xinghe-1lbo9gh","new":"xinghe-cnrasg","mode":"auto","note":"保持后半句俏皮，别误当成责备。"},
+  {"no":12,"old":"xinghe-1r5lh7y","new":"xinghe-w1lwj3","mode":"auto","note":"保留整句喊出来的力道。"},
+  {"no":13,"old":"sumian-1wjosxc","new":"sumian-1njhq29","mode":"auto","note":"保留一本正经的语气。"},
+  {"no":14,"old":"xinghe-3gz1ib","new":"xinghe-lmrzk2","mode":"auto","note":"确认读作 wa nashi，重音落在否定上。"},
+  {"no":15,"old":"sumian-12aeao3","new":"sumian-1ebffqa","mode":"synthesize","note":"先稳住说出条号，短暂压住哭腔，再背后面的规定。"},
+  {"no":16,"old":"sumian-1ckt71z","new":"sumian-1ip9wtz","mode":"synthesize","note":"把抽泣放在「お店は」后，「窓から雪が見えるんです」连成一幅画面。"},
+  {"no":17,"old":"sumian-e0muw1","new":"sumian-rwj8wx","mode":"synthesize","note":"只在「それから」后明显犹豫。「お手をどうぞ」与「第零条の補足です」分别连读，音量渐小。"}
+]
