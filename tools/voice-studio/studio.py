@@ -523,7 +523,7 @@ class Studio:
             applied, lines = load(self.home / 'applied.json', {}), []
             for l in self.lines:
                 t, own = self.meta(l['who']).get(l['id']), self.conf['lines'].get(l['id'], {}); now = t and t['all'][t['cur']]
-                lines.append({**l, 'read': own.get('read', ''), 'mood': own.get('mood', ''), 'say': self.reading(l), 'take': now and {'n': t['cur'], 'count': len(t['all']), 'mood': now['mood'], 'dur': now['dur'], 'flags': now['flags'], 'file': now['file']}})
+                lines.append({**l, 'read': own.get('read', ''), 'mood': own.get('mood', ''), 'say': self.reading(l), 'take': now and {'n': t['cur'], 'count': len(t['all']), 'mood': now['mood'], 'dur': now['dur'], 'flags': audio.problems(self.reading(l), now), 'file': now['file']}})
             return {'names': self.names, 'libs': libs, 'cast': self.conf['cast'], 'lines': lines, 'job': self.job, 'applied': applied, 'readings': self.conf['readings'], 'moods': NAMES, 'targets': TARGET,
                     'backups': [{k: b[k] for k in ('id', 'time', 'people', 'voiced', 'why', 'applied')} for b in self.backups()[:30]],
                     'engine': {'home': str(self.sovits or ''), 'python': str(self.python or ''), 'ffmpeg': bool(audio.FFMPEG), 'custom': self.conf['engine'], 'on': self.engine.running()}}

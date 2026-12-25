@@ -119,6 +119,10 @@ class Files(unittest.TestCase):
         beep = [int(6000 * math.sin(i * 0.05)) for i in range(32000)]; raw = self.d / 'p.wav'; audio.write_wav(raw, array.array('h', beep + [0] * 32000 + beep + [0] * 4800 + beep), 32000)
         info = audio.finish(raw, self.d / 'p.mp3'); self.assertAlmostEqual(info['dur'], 3 + 0.26 + 0.15, delta=0.1); self.assertLess(info['quiet'], 0.17)
 
+    def test_problems(self):
+        text = 'わたしのこいびとです。じはひどいけど、いいひとなんですよ'  # 26 拍
+        self.assertEqual([audio.problems(text, {'dur': d, 'quiet': 0.28}) for d in (2.4, 3.4, 12)], [['可能漏念'], [], ['可能重复或拖长']])
+
     def test_weights(self):
         utils = types.ModuleType('utils'); H = type('HParams', (), {'__module__': 'utils'}); H.__qualname__ = 'HParams'; utils.HParams = H; old = sys.modules.get('utils'); sys.modules['utils'] = utils
         self.addCleanup(lambda: sys.modules.update(utils=old) if old else sys.modules.pop('utils', None))

@@ -183,10 +183,10 @@ def moras(ja):
 
 def problems(ja, info):
     n, out = moras(ja), []
-    if n >= 4 and info['dur'] < n * 0.075:
+    if n >= 4 and info['dur'] < n * 0.108:  # 实测正常最快每秒 8.5 拍，漏了半句的那条是 10.5 拍
         out.append('可能漏念')
     if info['dur'] > n * 0.27 + 1.8 + 0.4 * len(re.findall(r'[、。！？…]', ja)):
         out.append('可能重复或拖长')
-    if info['dur'] > 2 and info['quiet'] > 0.3:
+    if info['dur'] > 2 and info['quiet'] > 0.4:
         out.append('停顿偏多')
     return out
