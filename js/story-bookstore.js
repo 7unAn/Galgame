@@ -676,6 +676,7 @@
       sumian: { name: '第零条', who: '黑濑木绵', hint: '第一夜去帮忙打烊，第二天别急着祝贺她。' },
       friend: { name: '还有七天', who: '夜航书店', hint: '在重要的时候，说了一句太稳妥的话。' },
     },
-    title(c, t) { if (Scenes.picture('cg', 'title-0')) return Scenes.drawCG(c, 'title', 0, t); Scenes.drawBG(c, 'bookshop', t); Scenes.drawSprite(c, 'sumian', { expr: 'normal', turn: -0.1 }, t, 1130, 'bookshop', 1); Scenes.drawSprite(c, 'xinghe', { expr: 'smile', turn: 0.1 }, t, 690, 'bookshop', 1); Scenes.drawSprite(c, 'xu', { expr: 'smile', turn: 0 }, t, 910, 'bookshop', 1); },
+    // 标题图按新脸重画好之前，用三个人的立绘站在书店里
+    title(c, t) { Scenes.drawBG(c, 'bookshop', t); Scenes.drawSprite(c, 'sumian', { expr: 'smile', turn: -0.2 }, t, 1130, 'bookshop', 1, 0.06); Scenes.drawSprite(c, 'xinghe', { expr: 'smile', turn: 0.2 }, t, 645, 'bookshop', 1, 0.06); Scenes.drawSprite(c, 'xu', { expr: 'smile', turn: 0 }, t, 888, 'bookshop', 1, 0.2); },
   };
 })();
