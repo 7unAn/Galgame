@@ -66,6 +66,8 @@
 - `assets/cg/`：CG，命名为 `编号-差分号.png`，例如 `page-0.png`；闭眼和张嘴的版本加 `-closed`、`-talk`
 - `assets/voice/<角色>/`：逐句日语语音（mp3）。日语台词和语气写在剧本里（`中文 ‖ 日语 ‖ 语气`），运行 `node tools/voice-lines.js` 可导出全部台词和对应文件名，配好后运行 `python3 tools/voice-env.py`，口型就会跟着声音开合
 
+需要分角色补录、复用旧配音或试听确认时，见[增量配音工具](tools/voice-delta.md)。可先运行 `python3 tools/voice_delta.py scan --dry-run` 预览。
+
 放好图片后运行 `python3 tools/pack-art.py` 打包（生成哪些文件、哪些开场就载入，写在这个脚本开头），画里的人物就会转头、呼吸、眨眼、动嘴，头发、耳环和衣摆带物理摆动。立绘的动作参数在 `js/art.js` 的 `CHARS.*.art`，CG 的动作参数和灯光、飘雪、热气的位置在 `js/cg-art.js`。
 
 ## 文件
