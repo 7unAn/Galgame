@@ -598,8 +598,9 @@
     if (!F) return; c.save(); if (at) { c.translate(at.x, at.y); c.scale(at.w / W, at.w / W); }
     if (F.snow === null) flakes(c, t, true, clear);
     else if (F.snow && at) {
-      const l = layerCv.getContext('2d'); l.setTransform(Q, 0, 0, Q, 0, 0); l.globalCompositeOperation = 'source-over'; l.globalAlpha = 1; l.clearRect(0, 0, W, H); flakes(l, t, false, [], F.big || 1);
-      l.globalCompositeOperation = 'destination-in'; l.drawImage(glass((F.sky && picture('bg', F.sky)) || at.im, F.snow), 0, 0, W, at.h * W / at.w); l.globalCompositeOperation = 'source-over'; c.drawImage(layerCv, 0, 0, W, H);
+      const l = layerCv.getContext('2d'); l.setTransform(Q, 0, 0, Q, 0, 0); l.globalCompositeOperation = 'source-over'; l.globalAlpha = 1; l.clearRect(0, 0, W, H); flakes(l, t, false, [], F.big || 1); if (F.big) for (const k of [31, 67, 113]) flakes(l, t * 0.92 + k, false, [], 1.01);
+      l.globalCompositeOperation = 'destination-in'; l.drawImage(glass((F.sky && picture('bg', F.sky)) || at.im, F.snow), 0, 0, W, at.h * W / at.w); if (F.big) { l.globalCompositeOperation = 'source-in'; l.fillStyle = '#6f80a8'; l.fillRect(0, 0, W, H); c.save(); c.globalAlpha *= 0.75; c.drawImage(layerCv, 1.6, 2, W, H); c.restore(); l.fillStyle = '#fff'; l.fillRect(0, 0, W, H); } // 天太亮时白雪片认不出来，先垫一层蓝灰的影子
+      l.globalCompositeOperation = 'source-over'; c.drawImage(layerCv, 0, 0, W, H);
     }
     for (const [x, y, r, col] of F.glow || []) glow(c, x, y, r, col || 'rgba(255,205,140,.4)', 0.55 * flicker(t + x));
     (F.twinkle || []).forEach(([x, y, r], i) => glow(c, x, y, r || 26, 'rgba(255,226,160,.75)', 0.25 + 0.6 * Math.max(0, Math.sin(t * (0.7 + (i % 5) * 0.23) + i * 2.4)) ** 2));
