@@ -23,6 +23,19 @@
   let Q = 0, cap = 2.5; const pace = { t: 0, n: 0 };
   function quality(q) { q = Math.max(1, Math.min(cap, q)); if (Math.abs(q - Q) < 0.04) return; Q = q; for (const cv of [screen, prev]) { cv.width = Math.round(W * Q); cv.height = Math.round(H * Q); } fadeT = 1; Scenes.setQuality(Q); }
   let now = 0, last = 0, bgT = 0, cgT = 0, fadeT = 1, viewer = null;
+  // 推镜头：弹簧跟着目标走，起步和停下都柔和，大约 d 秒到位。scene 是 { cg: [编号, 差分], shot, t }
+  const lens = { p: null, v: null, d: 5, id: '', beat: 0 };
+  function aim(dt, scene) {
+    const [id, vi] = scene.cg, s = scene.shot, base = Scenes.baseLens(id, scene.t); if (lens.id !== id) { lens.id = id; lens.p = null; }
+    if (!s && !lens.p) return undefined;
+    const goal = (s && Scenes.focus(id, vi, s.at, s.z)) || base; if (!lens.p) { lens.p = base.slice(); lens.v = base.map(() => 0); lens.beat = 0; }
+    if (skipping()) { lens.p = goal.slice(); lens.v.fill(0); }
+    const w = 4.7 / lens.d, n = Math.max(1, Math.ceil(dt * 60)), h = dt / n; for (let k = 0; k < n; k++) for (let i = 0; i < 5; i++) { lens.v[i] += (w * w * (goal[i] - lens.p[i]) - 2 * w * lens.v[i]) * h; lens.p[i] += lens.v[i] * h; }
+    if (!s && Math.abs(lens.p[2] - base[2]) < 0.003 && Math.abs(lens.p[0] - base[0]) < 0.6) { lens.p = null; return undefined; }
+    const k = Math.max(0, Math.min(1, (lens.p[2] - 1.12) / 0.6)); let pulse = 0;
+    if (s && s.beat && k > 0.35) { const T = 1.12 - 0.3 * k; lens.beat += dt / T; if (lens.beat >= 1) { lens.beat %= 1; if (mode === 'play') Sound.se('heart'); } const u = lens.beat * T; pulse = Math.exp(-(((u - 0.05) / 0.07) ** 2)) + 0.6 * Math.exp(-(((u - 0.32) / 0.08) ** 2)); }
+    return { lens: lens.p, k, pulse };
+  }
   function transition() { if (skipping()) { fadeT = 1; return; } prev.getContext('2d').drawImage(screen, 0, 0); fadeT = 0; }
   function paint(ts) {
     requestAnimationFrame(paint);
@@ -39,14 +52,15 @@
       GAME.title(ctx, now);
     } else if (S) {
       const speaking = line && (line.shown < line.full.length || Sound.Voice.busy()) ? byName[line.who] : null; bgT += dt; cgT += dt;
-      if (S.cg) Scenes.drawCG(ctx, S.cg[0], S.cg[1], now, cgT, speaking || null);
+      if (S.cg) Scenes.drawCG(ctx, S.cg[0], S.cg[1], now, cgT, speaking || null, aim(dt, { cg: S.cg, shot: S.shot, t: cgT }));
       else {
-        Scenes.drawBG(ctx, S.bg, now);
+        Scenes.drawBG(ctx, S.bg, now); let close = 0; for (const ch of S.chars) { ch.n = (ch.n || 0) + ((S.near === ch.id ? 1 : 0) - (ch.n || 0)) * (1 - Math.exp(-dt * (skipping() ? 40 : 2.6))); close = Math.max(close, ch.n); } Scenes.drawNear(ctx, S.bg, close, now);
         // 说话的人画在最前面，其他人稍微压暗；换位置时滑过去
         for (const ch of [...S.chars].sort((a, b) => (a.id === speaking) - (b.id === speaking))) {
           ch.a = Math.min(1, (ch.a || 0) + dt * 3.5); ch.at = ch.at === undefined ? ch.x : ch.at + (ch.x - ch.at) * (1 - Math.exp(-dt * 7)); const quiet = S.chars.length > 1 && speaking && S.chars.some(o => o.id === speaking) && speaking !== ch.id ? 1 : 0; ch.dim = (ch.dim || 0) + (quiet - (ch.dim || 0)) * (1 - Math.exp(-dt * 8));
-          Scenes.drawSprite(ctx, ch.id, { expr: ch.expr, pose: (GAME.poses[ch.id] || {})[ch.expr], outfit: (S.wear || {})[ch.id], talk: speaking === ch.id ? 1 : 0, turn: (W / 2 - ch.at) / 1100, dim: ch.dim }, now, ch.at, S.bg, ch.a);
+          Scenes.drawSprite(ctx, ch.id, { expr: ch.expr, pose: (GAME.poses[ch.id] || {})[ch.expr], outfit: (S.wear || {})[ch.id], talk: speaking === ch.id ? 1 : 0, turn: (W / 2 - ch.at) / 1100, dim: ch.dim }, now, ch.at + (W / 2 - ch.at) * ch.n, S.bg, ch.a * (1 - Math.max(0, close - ch.n)), ch.n);
         }
+        Scenes.drawNear(ctx, S.bg, close, now, true);
       }
     }
     if (fadeT < 1) { ctx.globalAlpha = 1 - Scenes.ease(fadeT); ctx.drawImage(prev, 0, 0, W, H); ctx.globalAlpha = 1; }
@@ -56,13 +70,17 @@
   // ---------- 剧情 ----------
   const skipping = () => (skip || ctrl) && mode === 'play' && $('#panel').hidden && (conf.skipAll || !line || line.wasRead);
   const sleep = ms => new Promise(r => setTimeout(r, skipping() ? 30 : ms));
-  function setCG(id, v) { transition(); if (!S.cg || S.cg[0] !== id) cgT = 0; S.cg = [id, v]; (prog.cg[id] = prog.cg[id] || {})[v] = 1; saveProg(); }
+  function setCG(id, v) { transition(); if (!S.cg || S.cg[0] !== id) { cgT = 0; S.shot = null; } S.cg = [id, v]; (prog.cg[id] = prog.cg[id] || {})[v] = 1; saveProg(); }
   const COMMANDS = {
-    bg(a) { if (S.bg !== a[0] || S.cg) transition(); S.bg = a[0]; S.cg = null; },
-    cg(a) { if (a[0] === 'off') { transition(); S.cg = null; } else setCG(a[0], Number(a[1] || 0)); },
+    bg(a) { if (S.bg !== a[0] || S.cg) transition(); S.bg = a[0]; S.cg = S.shot = S.near = null; },
+    cg(a) { if (a[0] === 'off') { transition(); S.cg = S.shot = null; } else setCG(a[0], Number(a[1] || 0)); },
+    // 推镜头：@cam face 1.8 6 beat 表示 6 秒推到脸上放大 1.8 倍，并带心跳；@cam off 3 拉回
+    cam(a) { S.shot = a[0] === 'off' ? null : { at: a[0], z: Number(a[1] || 1.6), beat: a.includes('beat') }; lens.d = Number((a[0] === 'off' ? a[1] : a[2]) || 4); },
+    // 立绘走近：@near xu，@near off
+    near(a) { S.near = a[0] === 'off' ? null : a[0]; },
     show(a) { const old = S.chars.find(c => c.id === a[0]); react(old && old.expr, a[1]); if (old) { old.expr = a[1]; if (a[2]) old.x = Number(a[2]); } else S.chars.push({ id: a[0], expr: a[1] || 'normal', x: Number(a[2] || 640) }); },
     wear(a) { S.wear = Object.assign({}, S.wear, { [a[0]]: a[1] === 'default' ? undefined : a[1] }); },
-    hide(a) { if (S.chars.length) transition(); S.chars = a[0] === 'all' ? [] : S.chars.filter(c => c.id !== a[0]); },
+    hide(a) { S.near = null; if (S.chars.length) transition(); S.chars = a[0] === 'all' ? [] : S.chars.filter(c => c.id !== a[0]); },
     bgm(a) { S.bgm = a[0]; Sound.play(a[0]); }, se(a) { if (!skipping()) Sound.se(a[0]); },
     jump(a) { go(a[0]); },
     if(a) { const m = a[0].match(Script.COND); if ((S.vars[m[1]] || 0) >= Number(m[2])) go(a[1]); },

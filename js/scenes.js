@@ -598,25 +598,64 @@
     effects(c, { ...FX[bg], snow: (FX[bg] || {}).snow === null ? null : undefined, glow: null, twinkle: null, steam: id === 'latte' || id === 'hotpot' ? [[600, 700, 1.6], [690, 700, 1.4]] : null, motes: id === 'page' || id === 'press' || id === 'fitting' ? [640, 330] : null }, t);
   }
   // 专门画的 CG：整张插画用动作系统动起来，坐标写在 js/cg-art.js
-  function painted(c, id, vi, v, t) {
+  function painted(c, id, vi, v, t, L) {
     const key = `${id}-${vi}`, im = picture('cg', key), R = (window.CG_ART || {})[key], fx = window.CG_FX || {}, F = fx[key] || fx[id] || { motes: 1 }; if (!im) return false;
-    const k = Math.max(W / im.naturalWidth, H / im.naturalHeight) * (F.shake ? 1.03 : 1.015), w = im.naturalWidth * k, h = im.naturalHeight * k, place = { x: (W - w) / 2, y: (H - h) / 2 + (F.shake ? bump(t) : 0), u: w / 1672 }, shut = picture('cg', key + '-closed') || im, open = picture('cg', key + '-talk') || im;
-    const out = R && window.Rig && Rig.render('cg/' + key, { swing: [], scene: true, size: 1672, ...R }, { face: im, shut, half: open, open }, voiced({ talk: v.talk, wind: v.wind, speaker: v.speaker }), t, place);
-    c.imageSmoothingQuality = 'high'; if (out) c.drawImage(out, 0, 0, W, H); else c.drawImage(im, place.x, place.y, w, h);
-    effects(c, F, t, { im, x: place.x, y: place.y, w, h }); return true;
+    const k = Math.max(W / im.naturalWidth, H / im.naturalHeight) * (F.shake ? 1.03 : 1.015), w = im.naturalWidth * k, h = im.naturalHeight * k, place = { x: (W - w) / 2, y: (H - h) / 2 + (F.shake ? bump(t) : 0), u: w / 1672 }, z = L ? L[2] : 1, X = L ? W / 2 + (place.x - L[0]) * z : place.x, Y = L ? H / 2 + (place.y - L[1]) * z : place.y, shut = picture('cg', key + '-closed') || im, open = picture('cg', key + '-talk') || im;
+    const out = R && window.Rig && Rig.render('cg/' + key, { swing: [], scene: true, size: 1672, ...R }, { face: im, shut, half: open, open }, voiced({ talk: v.talk, wind: v.wind, speaker: v.speaker }), t, { x: X, y: Y, u: place.u * z });
+    c.imageSmoothingQuality = 'high'; if (out) c.drawImage(out, 0, 0, W, H); else c.drawImage(im, X, Y, w * z, h * z);
+    c.save(); if (L) { c.translate(W / 2, H / 2); c.scale(z, z); c.translate(-L[0], -L[1]); } effects(c, F, t, { im, x: place.x, y: place.y, w, h }); c.restore();
+    return true;
   }
-  /** speaker 是正在说话的角色 id，没有人说话时为 null，鉴赏时省略 */
-  function drawCG(c, id, vi, t, camT = null, speaker) {
+  // ---------- 镜头 ----------
+  // 镜头 [x, y, z]：把画面上的 (x, y) 放到正中，放大 z 倍；坐标按 1280×720，不会拍到画面外
+  const within = ([x, y, z]) => { const hw = W / 2 / z, hh = H / 2 / z; return [Math.max(hw, Math.min(W - hw, x)), Math.max(hh, Math.min(H - hh, y)), z]; };
+  /** 没有推镜头时的位置：画好的 CG 只做很轻的平移和缩放。后两个数是视线中心 */
+  function baseLens(id, camT) { const g = CG[id].camera; if (camT === null || !g) return [W / 2, H / 2, 1, W / 2, H / 2]; const [a, b, d] = g, k = ease(camT / d), m = i => a[i] + (b[i] - a[i]) * k; return [...within([W / 2, H / 2 + (m(1) - H / 2) * 0.3, 1 + (m(2) - 1) * 0.3]), W / 2, H / 2]; }
+  /** 推近时对准哪里：at 是 face、eyes、mouth 或 hands，多人画面写成 face:xinghe；坐标来自 js/cg-art.js 的动作参数 */
+  function focus(id, vi, at, z) {
+    const [part, who] = at.split(':'), R = (window.CG_ART || {})[`${id}-${vi}`]; if (!R || !picture('cg', `${id}-${vi}`)) return null;
+    const r = R.cast ? R.cast.find(a => a.who === who) || R.cast[0] : R, u = W / 1672 * 1.015, f = r.face, e = r.eyes, p = part === 'mouth' && r.mouth ? r.mouth : part === 'hands' && r.hands ? r.hands : part === 'eyes' && e ? [(e[0][0] + e[1][0]) / 2, (e[0][1] + e[1][1]) / 2] : [f.cx, f.cy + f.ry * 0.12];
+    const x = W / 2 + (p[0] - 836) * u, y = H / 2 + (p[1] - 470.5) * u; return [...within([x, y, z]), x, y];
+  }
+  // 近景：四周虚化，边缘泛起暖色，视线自然落在脸上。k 从 0 到 1
+  const soft = new Map(), softCv = canvas(W / 4, H / 4);
+  function haze(im) {
+    if (!soft.has(im)) { const w = 200, h = Math.round(w * im.naturalHeight / im.naturalWidth), a = canvas(w / 2, h / 2), b = canvas(w, h), x = a.getContext('2d'), y = b.getContext('2d'); x.imageSmoothingQuality = y.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, a.width, a.height); y.drawImage(a, 0, 0, w, h); soft.set(im, b); }
+    return soft.get(im);
+  }
+  function closeUp(c, k, t, im, at, sx, sy) {
+    if (k <= 0) return; const r0 = 250 - 40 * k, r1 = 640;
+    if (im) {
+      const l = softCv.getContext('2d'); l.setTransform(0.25, 0, 0, 0.25, 0, 0); l.globalCompositeOperation = 'source-over'; l.clearRect(0, 0, W, H); l.imageSmoothingQuality = 'high'; l.drawImage(haze(im), at.x, at.y, at.w, at.h);
+      const g = l.createRadialGradient(sx, sy, r0, sx, sy, r1); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.55, 'rgba(0,0,0,.55)'); g.addColorStop(1, 'rgba(0,0,0,.95)'); l.globalCompositeOperation = 'destination-in'; l.fillStyle = g; l.fillRect(0, 0, W, H);
+      c.save(); c.globalAlpha = k; c.imageSmoothingQuality = 'high'; c.drawImage(softCv, 0, 0, W, H); c.restore();
+    }
+    c.save(); const warm = c.createRadialGradient(sx, sy, 180, sx, sy, 860), breath = 0.86 + 0.14 * Math.sin(t * 1.5);
+    warm.addColorStop(0, 'rgba(255,196,170,0)'); warm.addColorStop(0.6, `rgba(255,170,160,${0.16 * k * breath})`); warm.addColorStop(1, `rgba(255,140,150,${0.34 * k * breath})`); c.globalCompositeOperation = 'soft-light'; c.fillStyle = warm; c.fillRect(0, 0, W, H);
+    const dark = c.createRadialGradient(sx, sy, 330, sx, sy, 900); dark.addColorStop(0, 'rgba(48,18,40,0)'); dark.addColorStop(1, `rgba(48,18,40,${0.42 * k})`); c.globalCompositeOperation = 'source-over'; c.fillStyle = dark; c.fillRect(0, 0, W, H); c.restore();
+  }
+  /** speaker 是正在说话的角色 id，没有人说话时为 null，鉴赏时省略。shot 是推镜头 { lens, k, pulse }：k 近景程度，pulse 心跳 */
+  function drawCG(c, id, vi, t, camT = null, speaker, shot) {
     const g = CG[id]; let v = g.variants[vi] || g.variants[0]; if (speaker !== undefined) v = { ...v, talk: speaker && speaker === (v.char || g.char) ? 1 : 0, speaker }; const pic = !g.custom && picture('cg', `${id}-${vi}`), S = STAGING[id];
     c.save(); c.beginPath(); c.rect(0, 0, W, H); c.clip();
-    if (camT !== null && g.camera) { const [a, b, d] = g.camera; pic || (S && picture('bg', S[0])) ? cam(c, camT, [W / 2, H / 2 + (a[1] - H / 2) * 0.3, 1.0 + (a[2] - 1) * 0.3], [W / 2, H / 2 + (b[1] - H / 2) * 0.3, 1.0 + (b[2] - 1) * 0.3], d) : cam(c, camT, a, b, d); }
-    if (!(pic && painted(c, id, vi, v, t))) { if (S && picture('bg', S[0]) && (S[1] ? [S[1]] : ['xu', 'xinghe', 'sumian']).every(k => face(k === 'each' ? v.char : k, 'normal'))) staged(c, id, v, t); else g.draw(c, t, v); }
+    let L = pic ? (shot ? shot.lens : baseLens(id, camT)) : null;
+    if (shot && L) { const sway = 1.6 * shot.k; L = within([L[0] + Math.sin(t * 0.55) * sway, L[1] + Math.sin(t * 0.41 + 1) * sway, L[2] * (1 + 0.012 * shot.k * (shot.pulse || 0))]); }
+    if (!pic && camT !== null && g.camera) { const [a, b, d] = g.camera; S && picture('bg', S[0]) ? cam(c, camT, [W / 2, H / 2 + (a[1] - H / 2) * 0.3, 1.0 + (a[2] - 1) * 0.3], [W / 2, H / 2 + (b[1] - H / 2) * 0.3, 1.0 + (b[2] - 1) * 0.3], d) : cam(c, camT, a, b, d); }
+    if (pic && painted(c, id, vi, v, t, L)) {
+      if (shot) { const k = Math.max(W / pic.naturalWidth, H / pic.naturalHeight) * 1.015 * L[2], w = pic.naturalWidth * k, h = pic.naturalHeight * k; closeUp(c, shot.k, t, pic, { x: W / 2 + (W / 2 - L[0]) * L[2] - w / 2, y: H / 2 + (H / 2 - L[1]) * L[2] - h / 2, w, h }, W / 2 + (shot.lens[3] - L[0]) * L[2], H / 2 + (shot.lens[4] - L[1]) * L[2]); }
+    } else { if (S && picture('bg', S[0]) && (S[1] ? [S[1]] : ['xu', 'xinghe', 'sumian']).every(k => face(k === 'each' ? v.char : k, 'normal'))) staged(c, id, v, t); else g.draw(c, t, v); }
     c.restore();
   }
   // 图片立绘按环境光的颜色整体染色；代码画的立绘用各背景自带的叠色
   const ambient = (id, bg) => (Art.CHARS[id].art && pack(id) && (FX[bg] || {}).tone) || (BG[bg] || BG.black).light;
-  function drawSprite(c, id, P, t, x, bgId, alpha) {
-    const light = ambient(id, bgId); c.save(); c.globalAlpha = alpha; person(c, id, P, t, x, 236, 0.9, light, true); c.restore();
+  /** near 从 0 到 1：立绘走近，人变大、脸仍在画面里 */
+  function drawSprite(c, id, P, t, x, bgId, alpha, near = 0) {
+    const light = ambient(id, bgId); c.save(); c.globalAlpha = alpha; person(c, id, P, t, x, 236 + 74 * near, 0.9 * (1 + 0.5 * near), light, true); c.restore();
   }
-  window.Scenes = { preload, warm, setQuality, picture, W, H, BG, CG, drawBG, drawCG, drawSprite, ease };
+  // 立绘走近时背景虚化、四周变暖
+  function drawNear(c, id, k, t, front) {
+    if (k <= 0.01) return; if (front) return closeUp(c, k * 0.8, t, null, null, W / 2, 300);
+    if (picture('bg', id)) { c.save(); c.globalAlpha = k; c.drawImage(blurred(id), 0, 0, W, H); c.restore(); }
+  }
+  window.Scenes = { preload, warm, setQuality, picture, W, H, BG, CG, drawBG, drawCG, drawSprite, drawNear, baseLens, focus, ease };
 })();

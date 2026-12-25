@@ -53,6 +53,7 @@
     flurry() { const t = ac.currentTime; [88, 84, 88, 84].forEach((n, i) => note(n, t + i * 0.06, 0.06, 0.07, 'triangle', seBus)); },
     huff() { burst('bandpass', 760, 320, 0.2, 0.35); }, drip() { const t = ac.currentTime; note(96, t, 0.1, 0.06, 'sine', seBus); note(89, t + 0.11, 0.2, 0.06, 'sine', seBus); },
     dizzy() { const t = ac.currentTime; [83, 79, 83, 79, 76].forEach((n, i) => note(n, t + i * 0.13, 0.16, 0.06, 'sine', seBus)); }, twinkle() { const t = ac.currentTime; [96, 100, 103].forEach((n, i) => note(n, t + i * 0.07, 0.35, 0.05, 'sine', seBus)); },
+    heart() { [0, 0.27].forEach((d, i) => { const t = ac.currentTime + d, o = ac.createOscillator(), e = ac.createGain(); o.frequency.setValueAtTime(118, t); o.frequency.exponentialRampToValueAtTime(46, t + 0.12); e.gain.setValueAtTime(0.0001, t); e.gain.linearRampToValueAtTime(i ? 0.3 : 0.46, t + 0.014); e.gain.exponentialRampToValueAtTime(0.0001, t + 0.22); o.connect(e).connect(seBus); o.start(t); o.stop(t + 0.24); }); },
     horn() { const t = ac.currentTime; [45, 52, 57].forEach(n => note(n, t, 2.2, 0.16, 'sawtooth', seBus)); },
   };
   function setVol(v) { Object.assign(vol, v); if (ac) { bgmBus.gain.value = vol.bgm; seBus.gain.value = vol.se; } if (voiceEl) voiceEl.volume = vol.voice; }
