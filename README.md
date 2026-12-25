@@ -70,6 +70,8 @@
 
 放好图片后运行 `python3 tools/pack-art.py` 打包（生成哪些文件、哪些开场就载入，写在这个脚本开头），画里的人物就会转头、呼吸、眨眼、动嘴，头发、耳环和衣摆带物理摆动。立绘的动作参数在 `js/art.js` 的 `CHARS.*.art`，CG 的动作参数和灯光、飘雪、热气的位置在 `js/cg-art.js`。
 
+想把在线试玩里的图装进本机、又保留本机原图的清晰度，用 `python3 tools/from-web.py`：它逐张比较，一样的地方用原图，修过的地方用在线版补上，结果写进一个新的空文件夹，用法写在脚本开头。
+
 ## 文件
 
 `js/art.js` 人物绘制，`js/scenes.js` 背景与 CG，`js/rig.js` 图片的动作系统，`js/cg-art.js` 图片 CG 的参数，`js/custom-cg.js` 自定义素材，`js/audio.js` 声音，`js/script.js` 剧本解析，`js/engine.js` 主程序。
