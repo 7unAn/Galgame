@@ -633,7 +633,9 @@
   function focus(id, vi, at, z) {
     const [part, who] = at.split(':'), R = (window.CG_ART || {})[`${id}-${vi}`]; if (!R || !picture('cg', `${id}-${vi}`)) return null;
     const r = R.cast ? R.cast.find(a => a.who === who) || R.cast[0] : R, u = W / 1672 * 1.015, f = r.face, e = r.eyes, p = part === 'mouth' && r.mouth ? r.mouth : part === 'hands' && r.hands ? r.hands : part === 'eyes' && e ? [(e[0][0] + e[1][0]) / 2, (e[0][1] + e[1][1]) / 2] : [f.cx, f.cy + f.ry * 0.12];
-    const x = W / 2 + (p[0] - 836) * u, y = H / 2 + (p[1] - 470.5) * u; return [...within([x, y, z]), x, y];
+    const cy = v => H / 2 + (v - 470.5) * u, x = W / 2 + (p[0] - 836) * u, y = cy(p[1]);
+    // 对话框挡着下面三成：推得很近时把画面往上抬，嘴留在对话框上方
+    const low = r.mouth && part !== 'hands' ? cy(r.mouth[1]) - H * 0.13 / z : y; return [...within([x, Math.max(y, low), z]), x, y];
   }
   /** 两个差分是不是同一构图，只有表情不同 */
   const twin = (id, a, b) => { const A = window.CG_ART || {}, x = `${id}-${a}`, y = `${id}-${b}`; return !!(A[x] && A[y] && picture('cg', x) && picture('cg', y) && (A[x].like || x) === (A[y].like || y)); };
