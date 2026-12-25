@@ -624,7 +624,7 @@
 @fade
 @node 空白三十分钟|她排好了一整天的行程，只有三十分钟，写着空白。
 @wear sumian coat
-@bg tram
+@bg tram_day
 @se bell
 上午十点，她破例请了半天假，递给我一张行程表。十点零七分的电车，十点三十一分到早市，采购四十分钟。最下面用尺子画了一格，写着「空白（三十分钟）」。
 @show sumian serious

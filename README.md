@@ -30,7 +30,7 @@
 | `林栀夏(smile)：台词` | 台词，括号里是表情，可省略 |
 | `# 标签` | 段落名，供跳转使用 |
 | `* 选项文字 -> 标签 \| lin+1` | 选项；竖线后是好感变化，可省略 |
-| `@bg harbor` | 换背景：harbor studio studio_day lounge bridge bridge_day deck pier bookshop street tram workshop room room_day gallery atelier cafe cafe_day stage shrine kotatsu black |
+| `@bg harbor` | 换背景：harbor studio studio_day lounge bridge bridge_day deck pier bookshop street tram tram_day workshop room room_day gallery atelier cafe cafe_day stage shrine kotatsu black |
 | `@wear gu rain` | 换装：林栀夏 knit blouse，顾澜 uniform casual rain，`default` 恢复 |
 | `@cg radio 1` / `@cg off` | 显示 CG 的某个差分（从 0 开始）/ 关闭 |
 | `@show gu smile 390` / `@hide all` | 显示立绘（表情、横坐标）/ 隐藏 |

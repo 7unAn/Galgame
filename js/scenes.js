@@ -292,6 +292,7 @@
       glow(c, 1035, 152, 360, 'rgba(255,224,165,.6)', 0.9); glow(c, 165, 420, 420, 'rgba(255,210,140,.4)'); glow(c, 1035, 600, 260, 'rgba(255,224,165,.3)'); snow(c, t, 200);
     } },
     tram: { name: '末班电车', light: tint('#ffe3c0', 0.06), draw(c, t) { tram(c, t); } },
+    tram_day: { name: '二号线·上午', light: tint('#fff6e6', 0.05), draw(c, t) { tram(c, t); } },
     workshop: { name: '旧印刷所', light: tint('#ffcf9a', 0.1), draw(c, t) {
       c.drawImage(still('workshop', c => {
         rect(c, 0, 0, W, H, vgrad(c, [[0, '#51464d'], [1, '#85695b']])); c.strokeStyle = 'rgba(40,28,34,.25)'; c.lineWidth = 2; for (let y = 0; y < 590; y += 42) { c.beginPath(); c.moveTo(0, y); c.lineTo(W, y); c.stroke(); for (let x = (y / 42 % 2) * 46; x < W; x += 92) { c.beginPath(); c.moveTo(x, y); c.lineTo(x, y + 42); c.stroke(); } }
