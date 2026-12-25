@@ -88,10 +88,11 @@
   }
   function warm(keys) { for (const k of keys) decode(k); }
   // 某个表情没有画时，用最接近的一张代替；换装的图片命名为「服装-表情」，没有这套服装时穿原来的
-  function face(id, expr, wear) {
+  function named(id, expr, wear) {
     const P = pack(id), A = Art.CHARS[id].art; if (!P || !A) return null;
-    const dress = wear && P[wear + '-normal'] ? wear + '-' : ''; let n = expr || 'normal'; while (n !== 'normal' && !P[dress + n]) n = A.instead[n] || 'normal'; return picture(id, dress + n);
+    const dress = wear && P[wear + '-normal'] ? wear + '-' : ''; let n = expr || 'normal'; while (n !== 'normal' && !P[dress + n]) n = A.instead[n] || 'normal'; return dress + n;
   }
+  function face(id, expr, wear) { const n = named(id, expr, wear); return n && picture(id, n); }
 
   // 换表情时的小动作：受惊跳一下、害羞缩一下、生气抖一抖
   const moods = {};
@@ -678,10 +679,18 @@
   function drawSprite(c, id, P, t, x, bgId, alpha, near = 0) {
     const light = ambient(id, bgId); c.save(); c.globalAlpha = alpha; person(c, id, P, t, x, 236 + 74 * near, 0.9 * (1 + 0.5 * near), light, true); c.restore();
   }
+  /** 剧情里某一刻的静止画面，给小图用，不影响正在演的动作。S 是剧情状态；图片还没载入时返回 false */
+  async function freeze(c, S) {
+    const cast = S.cg ? [] : S.chars.map(ch => [ch, named(ch.id, ch.expr, S.wear[ch.id])]), keys = S.cg ? ['cg/' + S.cg.join('-')] : ['bg/' + S.bg, ...cast.map(([ch, n]) => ch.id + '/' + n)];
+    await Promise.all(keys.map(decode)); if (!keys.every(k => picture(...k.split('/')))) return false;
+    cover(c, picture(...keys[0].split('/')), 0, 1.015);
+    for (const [ch, n] of cast) { const im = picture(ch.id, n), A = Art.CHARS[ch.id].art, u = A.unit * 0.9, w = (A.rig.size || im.naturalWidth) * u; c.drawImage(im, ch.x - A.cx * u, 252 - A.eyeY * u, w, w * im.naturalHeight / im.naturalWidth); }
+    return true;
+  }
   // 立绘走近时背景虚化、四周变暖
   function drawNear(c, id, k, t, front) {
     if (k <= 0.01) return; if (front) return closeUp(c, k * 0.8, t, null, null, W / 2, 300);
     if (picture('bg', id)) { c.save(); c.globalAlpha = k; c.drawImage(blurred(id), 0, 0, W, H); c.restore(); }
   }
-  window.Scenes = { preload, warm, setQuality, picture, W, H, BG, CG, drawBG, drawCG, drawSprite, drawNear, baseLens, focus, twin, snug: (id, vi) => ((window.CG_ART || {})[`${id}-${vi}`] || {}).close || 0, ease };
+  window.Scenes = { preload, warm, setQuality, picture, W, H, BG, CG, drawBG, drawCG, drawSprite, drawNear, freeze, baseLens, focus, twin, snug: (id, vi) => ((window.CG_ART || {})[`${id}-${vi}`] || {}).close || 0, ease };
 })();

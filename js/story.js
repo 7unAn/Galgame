@@ -439,7 +439,6 @@
     poses: { lin: { shy: 'chest', tender: 'chest', surprise: 'chest' }, gu: { serious: 'cross', tease: 'cross' } },
     chapters: [['start', '第一夜 · 停航'], ['day2', '第二天 · 鱼汤'], ['night2', '第二夜 · 分岔'], ['route_lin', '林栀夏线 · 雨停之前'], ['route_gu', '顾澜线 · 归汐号'], ['end_lin', '林栀夏线 · 终章'], ['end_gu', '顾澜线 · 终章'], ['end_solo', '独行 · 首班船']],
     // 从章节开始时，补上该章节默认沿用的背景和音乐
-    primes: { day2: ['studio', 'warm'], night2: ['studio_day', 'warm'], route_gu: ['studio', 'sea'], end_solo: ['pier', 'dawn'] },
     endings: {
       lin: { name: '雨停之后', who: '林栀夏线', hint: '第二夜留在广播站，并在烛光里握住她的手。' },
       gu: { name: '一个都没少', who: '顾澜线', hint: '第二夜登上归汐号，替她缠好手指。' },
