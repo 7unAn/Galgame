@@ -83,7 +83,7 @@
   // 启动时建好全部图片，先解码常用的几张；其余由 warm 在用到之前解码，避免换表情时卡顿。后到的图片包载入后再调用一次，只补新图
   const decode = key => load(key) && images[key].decode().catch(() => console.warn(`图片 ${key} 无法载入`));
   function preload() {
-    const keys = []; for (const g in window.ART_PACK || {}) for (const n in window.ART_PACK[g]) { load(g + '/' + n); if (['normal', 'smile', 'closed', 'talk1', 'talk2', 'bookshop', 'street'].includes(n)) keys.push(g + '/' + n); }
+    const keys = []; for (const g in window.ART_PACK || {}) for (const n in window.ART_PACK[g]) { load(g + '/' + n); if (['normal', 'smile', 'closed', 'talk1', 'talk2', 'surprise', 'bookshop', 'street'].includes(n)) keys.push(g + '/' + n); }
     return Promise.all(keys.map(decode));
   }
   function warm(keys) { for (const k of keys) decode(k); }
@@ -139,7 +139,7 @@
   function portrait(l, id, P, t, x, y, s) {
     const A = Art.CHARS[id].art, get = n => face(id, n, P.outfit), im = get(P.expr); if (!im) return false;
     const u = A.unit * s, place = { x: x - A.cx * u, y: y + 18 * s - A.eyeY * u, u };
-    const out = window.Rig && Rig.render(id, A.rig, { face: im, shut: get('closed') || im, half: get('talk1') || im, open: get('talk2') || im }, voiced(P), t, place);
+    const out = window.Rig && Rig.render(id, A.rig, { face: im, shut: get('closed') || im, half: get('talk1') || im, open: get('talk2') || im, round: get('surprise') }, voiced(P), t, place);
     if (out) l.drawImage(out, 0, 0, W, H); else { const w = (A.rig.size || im.naturalWidth) * u; strips(l, im, place.x, place.y, w, w * im.naturalHeight / im.naturalWidth, t); } return true;
   }
   function person(c, id, P, t, x, y, s, light, marks) {

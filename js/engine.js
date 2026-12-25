@@ -113,7 +113,7 @@
     for (const o of ops.slice(S.pc, S.pc + 14)) {
       if (o.op === 'say' && o.expr) sprite(byName[o.who], o.expr);
       else if (o.op === 'show') sprite(o.args[0], o.args[1] || 'normal');
-      else if (o.op === 'wear') { wear[o.args[0]] = o.args[1]; for (const n of ['closed', 'talk1', 'talk2']) sprite(o.args[0], n); }
+      else if (o.op === 'wear') { wear[o.args[0]] = o.args[1]; for (const n of ['closed', 'talk1', 'talk2', 'surprise']) sprite(o.args[0], n); }
       else if (o.op === 'bg') keys.push('bg/' + o.args[0]);
       else if (o.op === 'cg') for (const s of ['', '-closed', '-talk']) keys.push(`cg/${o.args[0]}-${o.args[1] || 0}${s}`);
     }
