@@ -46,7 +46,7 @@
       if (viewer.playing) { viewer.t += dt * viewer.speed; viewer.cam += dt * viewer.speed; }
       const z = viewer.zoom, mx = W / 2 * (1 - 1 / z), my = H / 2 * (1 - 1 / z); viewer.x = Math.max(-mx, Math.min(mx, viewer.x)); viewer.y = Math.max(-my, Math.min(my, viewer.y));
       ctx.save(); ctx.translate(W / 2, H / 2); ctx.scale(z, z); ctx.translate(-W / 2 + viewer.x, -H / 2 + viewer.y);
-      if (viewer.char) { const bg = GAME.actors[viewer.char][viewer.bg]; Scenes.drawBG(ctx, bg, viewer.t); Scenes.drawSprite(ctx, viewer.char, { expr: viewer.v, outfit: viewer.wear, talk: viewer.talk ? 1 : 0 }, viewer.t, W / 2, bg, 1); } else Scenes.drawCG(ctx, viewer.id, viewer.v, viewer.t, viewer.cam, undefined, aim(viewer.playing ? dt * viewer.speed : 0, { cg: [viewer.id, viewer.v], shot: viewer.near ? { at: 'face', z: Scenes.snug(viewer.id, viewer.v) ? 1.48 : 1.8, beat: true } : null, t: viewer.cam }));
+      if (viewer.char) { const bg = GAME.actors[viewer.char][viewer.bg]; Scenes.drawBG(ctx, bg, viewer.t); Scenes.drawSprite(ctx, viewer.char, { expr: viewer.v, outfit: viewer.wear, talk: viewer.talk || Sound.Voice.busy() ? 1 : 0 }, viewer.t, W / 2, bg, 1); } else Scenes.drawCG(ctx, viewer.id, viewer.v, viewer.t, viewer.cam, undefined, aim(viewer.playing ? dt * viewer.speed : 0, { cg: [viewer.id, viewer.v], shot: viewer.near ? { at: 'face', z: Scenes.snug(viewer.id, viewer.v) ? 1.48 : 1.8, beat: true } : null, t: viewer.cam }));
       ctx.restore();
     } else if (mode === 'title') {
       GAME.title(ctx, now);
@@ -215,8 +215,18 @@
       const items = list(viewer); if (!items.some(([k]) => k === viewer.v)) viewer.v = items[0][0];
       $('#vvars').replaceChildren(...items.map(([k, name]) => { const b = el('button', k === viewer.v ? 'on' : '', name); b.onclick = () => { if (viewer.char) react(viewer.v, k); else transition(); viewer.v = k; draw(); }; return b; }));
     };
-    draw();
+    draw(); lab();
     closePanel(); $('#title').hidden = true; $('#viewer').hidden = false; $('#viewer').classList.remove('clean');
+  }
+  // 声线试听：assets/voice/lab/env.js 登记过样音的人物，画面上方多一排按钮，点了就由立绘说出来
+  function lab() {
+    const box = $('#vlab'), sub = $('#vsub'); if (!box) return;
+    const sets = (window.VOICE_LAB || {})[viewer.char] || []; box.hidden = !sets.length; sub.textContent = '';
+    box.replaceChildren(el('b', '', '声线试听'), ...sets.flatMap(s => [el('span', '', s.name), ...s.lines.map((l, i) => {
+      const b = el('button', '', `第 ${i + 1} 句`);
+      b.onclick = () => { for (const x of box.querySelectorAll('button')) x.classList.toggle('on', x === b); viewer.v = l.expr; viewer.draw(); Sound.Voice.play(`${GAME.voiceBase}lab/${l.id}.mp3`); sub.replaceChildren(l.text, el('small', '', l.ja)); };
+      return b;
+    })]));
   }
   const view = (id, got) => show({ id }, CG[id].title, () => got.map(i => [i, CG[id].variants[i].name || `差分 ${i + 1}`]));
   const meet = id => show({ char: id, bg: 0, wear: '', talk: false }, Art.CHARS[id].name, v => Object.entries(FACES).filter(([k]) => !v.wear || window.ART_PACK[id][v.wear + '-' + k]));
@@ -238,7 +248,7 @@
     auto() { auto = !auto; skip = false; bar(); }, skip() { skip = !skip; auto = false; bar(); }, turn() { conf.turned = !conf.turned; store.set('conf', conf); fit(); }, hide() { $('#play').classList.add('clean'); }, title() { confirmTwice('title', '再点一次返回标题（进度已自动保存）', toTitle); },
     vplay() { viewer.playing = !viewer.playing; CustomCG.ctl.playing = viewer.playing; $('#viewer [data-act=vplay]').textContent = viewer.playing ? '暂停' : '播放'; }, vcam() { viewer.cam = 0; viewer.near = false; lens.id = ''; lit('vnear', false); }, vnear() { viewer.near = !viewer.near; lens.d = viewer.near ? 6 : 3; lit('vnear', viewer.near); }, vtalk() { viewer.talk = !viewer.talk; lit('vtalk', viewer.talk); }, vbg() { transition(); viewer.bg = (viewer.bg + 1) % GAME.actors[viewer.char].length; },
     vwear() { const w = wardrobe(viewer.char); transition(); viewer.wear = w[(w.indexOf(viewer.wear) + 1) % w.length]; viewer.draw(); }, vhide() { $('#viewer').classList.add('clean'); },
-    vback() { viewer = null; Object.assign(CustomCG.ctl, { playing: true, speed: 1 }); $('#viewer').hidden = true; $('#title').hidden = false; gallery(); },
+    vback() { Sound.Voice.stop(); viewer = null; Object.assign(CustomCG.ctl, { playing: true, speed: 1 }); $('#viewer').hidden = true; $('#title').hidden = false; gallery(); },
   };
   document.addEventListener('click', e => { Sound.init(); const b = e.target.closest('[data-act]'); if (b && !b.disabled) { Sound.se('click'); b.blur(); ACT[b.dataset.act](); } });
   $('#play').addEventListener('click', e => { if (!e.target.closest('button')) advance(); });

@@ -29,6 +29,7 @@
     </div>
   </section>
   <section id="viewer" hidden>
+    <div id="vlab" hidden></div><p id="vsub"></p>
     <div class="vbar"><b id="vtitle"></b><span id="vvars"></span>
       <button data-act="vplay">暂停</button><label>速度 <input id="vspeed" type="range" min="0.25" max="2" step="0.25" value="1"><em id="vspeedv">1×</em></label>
       <label>缩放 <input id="vzoom" type="range" min="1" max="2.5" step="0.05" value="1"></label><button class="for-cg" data-act="vnear">推近</button><button class="for-cg" data-act="vcam">重播运镜</button><button class="for-actor" data-act="vtalk">说话</button><button class="for-actor" data-act="vbg">换背景</button><button class="for-dress" data-act="vwear">换装</button><button data-act="vhide">隐藏界面</button><button data-act="vback">返回</button></div>
@@ -61,11 +62,11 @@
 <script src="js/story-bookstore.js"></script>
 <script src="js/engine.js"></script>
 <script>
-  // 剧情 CG 开场用不到，等标题出来再载入，打开更快。私服的图包（assets/wear）等按新脸重画好再加回来，没有它时立绘穿平常的衣服
+  // 剧情 CG 开场用不到，等标题出来再载入，打开更快。voice/lab 是挑声线用的样音，挑完就删掉这一项。私服的图包（assets/wear）等按新脸重画好再加回来，没有它时立绘穿平常的衣服
   (function next(list) {
     const src = list.shift(); if (!src) return;
     const s = document.createElement('script'); s.src = src; s.onload = s.onerror = () => next(list); document.body.append(s);
-  })(['assets/cg/pack.js', 'assets/cg/pack2.js', 'assets/cg/near.js', 'assets/cg/near2.js']);
+  })(['assets/voice/lab/env.js', 'assets/cg/pack.js', 'assets/cg/pack2.js', 'assets/cg/near.js', 'assets/cg/near2.js']);
 </script>
 </body>
 </html>
