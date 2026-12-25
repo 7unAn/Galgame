@@ -12,7 +12,8 @@
     atelier: { tone: [1, 0.96, 0.9], snow: [[374, 140, 884, 470]], glow: [[652, 74, 200, LAMP], [186, 262, 150, LAMP], [1212, 196, 90, LAMP]], twinkle: [[50, 76], [104, 84], [152, 94], [194, 90], [1030, 186], [1064, 146], [1098, 140], [1138, 128], [1200, 108]], motes: 1 },
     bookshop: { tone: [1, 0.95, 0.89], snow: [[194, 0, 634, 412]], glow: [[426, 74, 190, LAMP], [1140, 124, 120, LAMP], [1214, 372, 90, LAMP], [714, 424, 150, FIRE]], steam: [[704, 304, 0.8]], motes: 1 },
     cafe: { tone: [1, 0.94, 0.88], snow: [[780, 20, 1280, 410]], glow: [[202, 60, 190, LAMP], [350, 150, 120, LAMP], [420, 208, 70, LAMP], [688, 114, 90, LAMP], [1214, 436, 150, LAMP], [888, 356, 70, LAMP], [184, 412, 36, FIRE], [232, 402, 36, FIRE], [276, 394, 36, FIRE]], steam: [[90, 440, 0.5]] },
-    cafe_day: { tone: [1, 0.99, 0.97], panes: [[780, -20, 1290, 410]], veil: 'rgba(216,223,238,.56)', glow: [[202, 60, 150, PALE]], steam: [[90, 440, 0.5]], motes: 1 },
+    cafe_day: { tone: [1, 0.99, 0.97], glow: [[202, 60, 150, PALE]], steam: [[90, 440, 0.5]], motes: 1 },
+    cafe_snow: { tone: [0.95, 0.96, 1], panes: [[780, -20, 1290, 410]], sky: 'cafe_day', big: 1.5, glow: [[202, 60, 150, PALE]], steam: [[90, 440, 0.5]] },
     kotatsu: { tone: [1, 0.95, 0.88], snow: [[486, 220, 1030, 440]], glow: [[640, 44, 220, LAMP], [152, 290, 120, LAMP], [1080, 424, 140, FIRE]], steam: [[320, 340, 0.9], [1080, 326, 0.6]] },
     room: { tone: [1, 0.94, 0.88], snow: [[310, 80, 628, 368]], glow: [[764, 48, 200, LAMP], [130, 290, 110, LAMP], [1096, 292, 130, LAMP]] },
     room_day: { tone: [1, 0.99, 0.97], glow: [[470, 230, 420, 'rgba(255,244,220,.16)']], motes: 1 },
@@ -52,7 +53,7 @@
   const ring = (x, y, len, k = 1) => ({ root: [x, y - 6], tip: [x, y + len], width: 13 * k, stiff: 60, damp: 3, max: 5 * k, gain: 0.4 * k, idle: 0.6 * k, wind: 0.3 }), drop = (x, y, len, width, max = 5) => ({ root: [x, y - 6], tip: [x, y + len], width, stiff: 60, damp: 3, max, gain: 0.4, idle: 0.5, wind: 0.3 }), cloth = (root, tip, width, k = 1) => ({ root, tip, width, stiff: 24, damp: 4.2, max: 11 * k, on: 'body', gain: k, idle: 2 * k });
   const calm = { yaw: 1.15, nod: 1.1, roll: 1.15, breath: 1.35 }, close = { yaw: 0.75, nod: 0.7, roll: 0.8, breath: 1 };
   // eyes、mouth 每项是 [中心 x, 中心 y, 半宽, 半高, 倾斜弧度]，按睁眼、闭眼、张嘴几张图的差异量出来；合眼的睫毛线大约在中心往下 0.35 个半高处
-  for (const [key, like] of [['snow-2', 'snow-1'], ['snow-3', 'snow-1'], ['shrine-3', 'shrine-1'], ['shrine-4', 'shrine-2']]) window.CG_FX[key] = window.CG_FX[like];
+  for (const [key, like] of [['snow-2', 'snow-1'], ['snow-3', 'snow-1'], ['shrine-3', 'shrine-1'], ['shrine-4', 'shrine-2'], ['rules', 'latte']]) window.CG_FX[key] = window.CG_FX[like];
   window.CG_ART = {
     'page-0': { face: { cx: 864, cy: 255, rx: 147, ry: 180 }, neck: [922, 452], waist: 940, body: [1000, 700, 230, 330], eyes: [[798, 299, 37, 27, -0.39], [927, 258, 55, 27, -0.21]], mouth: [895, 376, 25, 15, -0.24], seed: 0.8, motion: { yaw: 1.15, nod: 1.1, roll: 1, breath: 1 },
       swing: [hair([758, 300], [806, 550], 28), hair([968, 335], [1000, 545], 22), hair([672, 200], [684, 400], 26, 0.8), bang([850, 110], [885, 230], 28), ring(824, 380, 22), ring(1032, 318, 22)] },
@@ -140,7 +141,11 @@
   mate('paint-2', [[708, 530, 134, 54, -0.25], [1053, 432, 144, 58, -0.25]], [961, 683, 86, 32, -0.25], [-21, -12]);
   // 取景相同，手里的东西或手的位置不同：各自动，只借用参数；kin 是图还没载入时先顶替的那张
   A['fitting-3'] = { ...A['fitting-2'], kin: 'fitting-2', eyes: [[723, 418, 80, 47, -0.2], [927, 361, 82, 46, -0.2]], lid: { normal: [-12, -12] }, mouth: [870, 526, 75, 47, -0.2] };
-  A['latte-3'] = { ...A['latte-1'], kin: 'latte-1', eyes: [[640, 272, 44, 25, -0.17], [752, 246, 46, 25, -0.25]], lid: { normal: [-10, -10] }, mouth: [719, 332, 33, 14, -0.22], swing: A['latte-1'].swing.slice(0, 3) };
+  A['rules-0'] = { ...A['latte-1'], kin: 'latte-1', eyes: [[640, 272, 44, 25, -0.17], [752, 246, 46, 25, -0.25]], lid: { normal: [-10, -10] }, mouth: [719, 332, 33, 14, -0.22], swing: A['latte-1'].swing.slice(0, 3) };
+  A['rules-1'] = { ...A['rules-0'], kin: undefined, like: 'rules-0' };
   A['shrine-4'] = { ...A['shrine-2'], kin: 'shrine-2', eyes: [[546, 248, 54, 28, -0.3], [685, 204, 58, 30, -0.32]], lid: { normal: [-10, -10] }, mouth: undefined, swing: [...A['shrine-2'].swing.slice(2), { ...cloth([500, 480], [430, 900], 120, 0.6), wind: 0.6 }] };
   A['hotpot-1'] = { like: 'hotpot-0', cast: A['hotpot-0'].cast.map((r, i) => (i ? r : { ...r, eyes: [[338, 250, 41, 29, -0.2], [437, 228, 41, 26, -0.15]], mouth: [400, 301, 20, 18, -0.14] })) }; // 只有星禾的眼睛和嘴不一样
+  // 上睫毛离眼睛中心多远（两眼各一个数，多人画面按人排下来）。眼皮从这里往下落，眨眼时上方不会闪出一道灰
+  const LIDS = { 'page-0': [-12, -12], 'page-1': [-9, -12], 'page-2': [-8, -8], 'snow-0': [-14, -12], 'morning-0': [-7, -8], 'tram-1': [-13, -11], 'press-0': [-11, -10], 'press-1': [-13, -16], 'press-2': [-12, -11], 'fitting-0': [-19, -19], 'stage-0': [-17, -16], 'stage-1': [-19, -18], 'latte-0': [-8, -10], 'latte-1': [-12, -13], 'latte-2': [-12, -10], 'shrine-0': [-10, -13], 'shrine-1': [-15, -13], 'shrine-2': [-14, -15], 'collar-0': [-32, -39], 'foam-0': [-17, -33], 'scarf-0': [-12, -12], 'lap-0': [-6, -11], 'paint-0': [-27, -37], 'ribbon-0': [-19, -18], 'ribbon-1': [-20, -16], 'title-0': [-8, -6, -10, -8, -11, -10], 'hotpot-0': [-8, -7, -6, -8, -8, -7], 'collar-1': [-24, -42], 'foam-1': [-15, -24], 'lap-1': [-12, -13], 'paint-1': [-25, -26], 'morning-1': [-3, -4], 'hotpot-1': [-8, -7, -6, -8, -8, -7] };
+  for (const k in LIDS) A[k].lid = { normal: LIDS[k] };
 })();

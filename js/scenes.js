@@ -321,6 +321,7 @@
     kotatsu: { name: '下宿的茶之间', light: tint('#ffd3a0', 0.08), draw(c, t) { BG.bookshop.draw(c, t); } },
     cafe: { name: '喫茶「白昼」·夜', light: tint('#ffc890', 0.1), draw(c, t) { cafe(c, t, false); } },
     cafe_day: { name: '喫茶「白昼」·早晨', light: tint('#fff4e4', 0.05), draw(c, t) { cafe(c, t, true); } },
+    cafe_snow: { name: '喫茶「白昼」·白天的雪', light: tint('#e8ecf4', 0.05), draw(c, t) { cafe(c, t, true); } },
     stage: { name: '雪灯祭舞台', light: tint('#c4b8ff', 0.08), draw(c, t) {
       c.drawImage(still('stage', c => {
         rect(c, 0, 0, W, H, vgrad(c, [[0, '#141735'], [0.7, '#3d3a74'], [1, '#1d1b3a']])); c.fillStyle = '#e8ebfa'; const q = rnd(23); for (let i = 0; i < 90; i++) { c.globalAlpha = 0.3 + q() * 0.6; c.beginPath(); c.arc(q() * W, q() * 460, 0.8 + q() * 2, 0, TAU); c.fill(); } c.globalAlpha = 1;
@@ -514,7 +515,7 @@
       c.save(); c.globalCompositeOperation = 'lighter'; for (let i = 0; i < 46; i++) { const u = (i / 46 + t * 0.05) % 1, x = 640 - 150 + u * 40 + Math.sin(u * 9 + i) * 16, y = 470 + u * 260; glow(c, x, y, 5 + (i % 4) * 3, 'rgba(225,235,255,.95)', 0.4 + 0.5 * Math.sin(t * 4 + i) ** 2); } c.restore();
       for (let i = 0; i < 40; i++) { const [a, b, z] = drops[i + 60], y = ((b * 760 + t * (40 + z * 60)) % 760) - 20; c.save(); c.translate(a * W + Math.sin(t + i) * 26, y); c.rotate(t * 2 + i); c.fillStyle = ['#ffe39a', '#dfe6ff', '#ffc2cf'][i % 3]; c.globalAlpha = 0.85; c.fillRect(-4, -2, 8, 4); c.restore(); }
     } },
-    latte: { title: '树叶形状的心', char: 'sumian', camera: [[640, 440, 1.26], [640, 330, 1.08], 11], variants: [{ name: '拿铁', expr: 'normal', turn: -0.15 }, { name: '是树叶', expr: 'shy', turn: 0.25, tilt: 0.03 }, { name: '第一条', expr: 'closed', turn: -0.05, tilt: -0.05 }, { name: '第零条', expr: 'tender', turn: -0.05 }], draw(c, t, v) {
+    latte: { title: '树叶形状的心', char: 'sumian', camera: [[640, 440, 1.26], [640, 330, 1.08], 11], variants: [{ name: '拿铁', expr: 'normal', turn: -0.15 }, { name: '是树叶', expr: 'shy', turn: 0.25, tilt: 0.03 }, { name: '第六条', expr: 'tender', turn: -0.05, tilt: -0.05 }], draw(c, t, v) {
       BG.cafe.draw(c, t); person(c, 'sumian', v, t, 640, 276, 1.0, sideLight('#ffcf94', 0.28, '#4b4a72', 0.24));
       rect(c, -40, 610, W + 80, 160, vgrad(c, [[0, '#8a5f46'], [1, '#4a3029']], 610, 720)); rect(c, -40, 604, W + 80, 7, '#cf9f77');
       c.save(); c.translate(640, 650); c.fillStyle = '#f7f4ee'; c.strokeStyle = '#8f8679'; c.lineWidth = 2.5; c.beginPath(); c.ellipse(0, 26, 128, 24, 0, 0, TAU); c.fill(); c.stroke(); c.beginPath(); c.moveTo(-82, -18); c.quadraticCurveTo(-74, 34, 0, 36); c.quadraticCurveTo(74, 34, 82, -18); c.closePath(); c.fill(); c.stroke(); c.lineWidth = 10; c.strokeStyle = '#e6e0d5'; c.beginPath(); c.arc(92, 0, 18, -1.3, 1.5); c.stroke();
@@ -524,7 +525,7 @@
     page: { title: '第四十七页', char: 'xu', camera: [[640, 430, 1.32], [640, 330, 1.06], 11], variants: [{ name: '低头', expr: 'surprise', turn: -0.2, tilt: -0.04, ly: 0.9 }, { name: '笑意', expr: 'smile', turn: 0.15, tilt: 0.04 }, { name: '脸红', expr: 'shy', turn: 0.25, tilt: 0.05 }, { name: '重写', expr: 'laugh', turn: 0.15, tilt: 0.04 }], draw(c, t, v) {
       BG.bookshop.draw(c, t); person(c, 'xu', { ...v, pose: 'book' }, t, 640, 270, 0.98, sideLight('#ffcf94', 0.3, '#5a5588', 0.26)); lamp(c, 980, 700, 1.5); motes(c, t, 640, 330);
     } },
-    tram: { title: '末班电车', char: 'xu', camera: [[640, 360, 1.0], [600, 330, 1.24], 14], variants: [{ name: '睡着', expr: 'closed', turn: 0.35, tilt: 0.24 }, { name: '醒来', expr: 'surprise', turn: 0.3, tilt: 0.1 }], draw(c, t, v) {
+    tram: { title: '下午的二号线', char: 'xu', camera: [[640, 360, 1.0], [600, 330, 1.24], 14], variants: [{ name: '睡着', expr: 'closed', turn: 0.35, tilt: 0.24 }, { name: '醒来', expr: 'surprise', turn: 0.3, tilt: 0.1 }], draw(c, t, v) {
       tram(c, t); const bump = Math.sin(t * 6.3) * 1.2 + Math.sin(t * 2.1) * 1.6, pass = Math.max(0, Math.sin(t * 1.3)) ** 6;
       person(c, 'xu', v, t * 0.8, 560, 330 + bump, 1.0, l => { sideLight('#ffe2b4', 0.16, '#4d4f86', 0.3)(l); l.globalAlpha = 0.2 * pass; l.fillStyle = '#ffe9bd'; l.fillRect(0, 0, W, H); });
       // 前景：主角的肩膀和围巾
@@ -559,14 +560,16 @@
     lap: closeUpCG('枕着一本书', 'xu', 'morning', ['念书', '低头']),
     collar: closeUpCG('领口的尺寸', 'xinghe', 'fitting', ['愣住', '别过脸']),
     paint: closeUpCG('眼角的星星', 'xinghe', 'fitting', ['屏住呼吸', '画好了', '鼻尖']),
-    foam: closeUpCG('第六条', 'sumian', 'latte', ['手帕', '移不开眼']),
+    foam: closeUpCG('第一条', 'sumian', 'latte', ['手帕', '移不开眼']),
     ribbon: closeUpCG('下班时间', 'sumian', 'latte', ['摘下头饰', '是木绵']),
+    // 新的守则。没有配图时用背景和立绘拼出构图
+    rules: { title: '第零条', char: 'sumian', camera: [[640, 372, 1.0], [640, 350, 1.2], 16], variants: [{ name: '新的守则', expr: 'smile', turn: -0.1 }, { name: '怎么放都可以', expr: 'tender', turn: 0.05, tilt: 0.03, near: 1 }], draw(c, t, v) { BG.cafe.draw(c, t); person(c, 'sumian', v, t, 640, 276, 1.0, sideLight('#ffcf94', 0.28, '#4b4a72', 0.24)); } },
   });
 
   // ---------- 图片版背景与 CG ----------
   // 各背景的动态效果写在 js/cg-art.js 的 BG_FX 和 CG_FX，坐标按 1280×720：
   // snow 是能看到雪的窗户 [[左, 上, 右, 下], ...]，null 表示在室外；glow 是灯 [x, y, 半径, 颜色]；twinkle 是会闪的小灯；steam 是热气 [x, y, 大小]；
-  // veil 蒙在玻璃上的颜色，白天下雪时让天空变灰白；motes 浮尘；confetti 彩纸；tone 站在这里的人物受到的环境光颜色；sweep 车窗外掠过的光；shake 车厢的轻微颠簸
+  // sky 换一张天更蓝的同构图背景来找玻璃（阴天的灰白天空认不出来）；big 是窗外雪片的大小；motes 浮尘；confetti 彩纸；tone 站在这里的人物受到的环境光颜色；sweep 车窗外掠过的光；shake 车厢的轻微颠簸
   const FX = window.BG_FX || {};
   // 铺满画面并极缓慢地漂移，返回图片所在的位置
   function cover(c, im, t, zoom = 1.03, dy = 0) {
@@ -588,8 +591,8 @@
     if (!F) return; c.save(); if (at) { c.translate(at.x, at.y); c.scale(at.w / W, at.w / W); }
     if (F.snow === null) flakes(c, t, true, clear);
     else if (F.snow && at) {
-      const l = layerCv.getContext('2d'); l.setTransform(Q, 0, 0, Q, 0, 0); l.globalCompositeOperation = 'source-over'; l.globalAlpha = 1; l.clearRect(0, 0, W, H); if (F.veil) { l.fillStyle = F.veil; l.fillRect(0, 0, W, H); } flakes(l, t, false, [], F.veil ? 1.5 : 1);
-      l.globalCompositeOperation = 'destination-in'; l.drawImage(glass(at.im, F.snow), 0, 0, W, at.h * W / at.w); l.globalCompositeOperation = 'source-over'; c.drawImage(layerCv, 0, 0, W, H);
+      const l = layerCv.getContext('2d'); l.setTransform(Q, 0, 0, Q, 0, 0); l.globalCompositeOperation = 'source-over'; l.globalAlpha = 1; l.clearRect(0, 0, W, H); flakes(l, t, false, [], F.big || 1);
+      l.globalCompositeOperation = 'destination-in'; l.drawImage(glass((F.sky && picture('bg', F.sky)) || at.im, F.snow), 0, 0, W, at.h * W / at.w); l.globalCompositeOperation = 'source-over'; c.drawImage(layerCv, 0, 0, W, H);
     }
     for (const [x, y, r, col] of F.glow || []) glow(c, x, y, r, col || 'rgba(255,205,140,.4)', 0.55 * flicker(t + x));
     (F.twinkle || []).forEach(([x, y, r], i) => glow(c, x, y, r || 26, 'rgba(255,226,160,.75)', 0.25 + 0.6 * Math.max(0, Math.sin(t * (0.7 + (i % 5) * 0.23) + i * 2.4)) ** 2));
@@ -619,7 +622,7 @@
   const STAGING = {
     page: ['bookshop', 'xu', 640, 1.18], tram: ['tram', 'xu', 600, 1.2], press: ['workshop', 'xu', 640, 1.12], snow: ['street', 'xu', 640, 1.24], morning: ['room_day', 'xu', 660, 1.14],
     fitting: ['atelier', 'xinghe', 640, 1.2], stage: ['stage', 'xinghe', 640, 1.08], latte: ['cafe', 'sumian', 640, 1.18], hotpot: ['kotatsu', null], shrine: ['shrine', 'each', 640, 1.16],
-    scarf: ['street', 'xu', 640, 1.4], lap: ['kotatsu', 'xu', 640, 1.4], collar: ['atelier', 'xinghe', 640, 1.4], paint: ['stage', 'xinghe', 640, 1.4], foam: ['cafe', 'sumian', 640, 1.4], ribbon: ['cafe', 'sumian', 640, 1.3],
+    scarf: ['street', 'xu', 640, 1.4], lap: ['kotatsu', 'xu', 640, 1.4], collar: ['atelier', 'xinghe', 640, 1.4], paint: ['stage', 'xinghe', 640, 1.4], foam: ['cafe', 'sumian', 640, 1.4], rules: ['cafe', 'sumian', 640, 1.18], ribbon: ['cafe', 'sumian', 640, 1.3],
   };
   function blurred(id) { const im = picture('bg', id); return still('blur/' + id, c => { const a = canvas(W / 5, H / 5), b = a.getContext('2d'); b.imageSmoothingQuality = 'high'; b.drawImage(im, 0, 0, a.width, a.height); c.imageSmoothingQuality = 'high'; c.drawImage(a, -W * 0.09, -H * 0.12, W * 1.18, H * 1.18); }); }
   function staged(c, id, v, t) {
@@ -713,5 +716,7 @@
     if (k <= 0.01) return; if (front) return closeUp(c, k * 0.8, t, null, null, W / 2, 300);
     if (picture('bg', id)) { c.save(); c.globalAlpha = k; c.drawImage(blurred(id), 0, 0, W, H); c.restore(); }
   }
-  window.Scenes = { preload, warm, setQuality, picture, W, H, BG, CG, drawBG, drawCG, drawSprite, drawNear, freeze, baseLens, focus, twin, snug: (id, vi) => ((window.CG_ART || {})[`${id}-${vi}`] || {}).close || 0, ease };
+  // 小图：还没有配图的 CG，用拼出来的构图
+  const glimpse = async (c, S, ...rest) => { if (S.cg && window.Later && Later.done() && !((window.ART_PACK || {}).cg || {})[S.cg.join('-')]) { drawCG(c, S.cg[0], S.cg[1], 1); return true; } return freeze(c, S, ...rest); };
+  window.Scenes = { preload, warm, setQuality, picture, W, H, BG, CG, drawBG, drawCG, drawSprite, drawNear, freeze: glimpse, baseLens, focus, twin, snug: (id, vi) => ((window.CG_ART || {})[`${id}-${vi}`] || {}).close || 0, ease };
 })();
