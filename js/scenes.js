@@ -138,9 +138,9 @@
   }
   const voiced = P => (P.talk && window.Sound && Sound.Voice.level ? { ...P, mouth: Sound.Voice.level() } : P);
   function portrait(l, id, P, t, x, y, s) {
-    const A = Art.CHARS[id].art, get = n => face(id, n, P.outfit), im = get(P.expr); if (!im) return false;
+    const A = Art.CHARS[id].art, get = n => face(id, n, P.outfit), im = get(P.expr), { rest } = (A.rig.look || {})[P.expr] || {}; if (!im) return false;
     const u = A.unit * s, place = { x: x - A.cx * u, y: y + 18 * s - A.eyeY * u, u };
-    const out = window.Rig && Rig.render(id, A.rig, { face: im, shut: get('closed') || im, half: get('talk1') || im, open: get('talk2') || im, round: get('surprise') }, voiced(P), t, place);
+    const out = window.Rig && Rig.render(id, A.rig, { face: im, shut: get('closed') || im, half: get(rest || 'talk1') || im, open: get(rest || 'talk2') || im, round: get('surprise') }, voiced(P), t, place);
     if (out) l.drawImage(out, 0, 0, W, H); else { const w = (A.rig.size || im.naturalWidth) * u; strips(l, im, place.x, place.y, w, w * im.naturalHeight / im.naturalWidth, t); } return true;
   }
   function person(c, id, P, t, x, y, s, light, marks) {

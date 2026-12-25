@@ -3,6 +3,7 @@
  * 眼睛和嘴用差分图按区域替换。坐标都以原图像素为准，立绘参数在 js/art.js，CG 参数在 js/cg-art.js：
  *   size: 坐标所依据的原图宽度，图片放大后坐标不用改；cast: 一张画里有多个人时，每人一份参数，最多三人
  *   eyes: [[中心x, 中心y, 半宽, 半高, 倾斜弧度], ...]，避开眉毛；mouth: [x, y, 宽, 高] 或同眼睛的五个数
+ *   lid: { 表情: [左眼, 右眼] }，立绘每个表情的上睫毛离眼睛中心多远，用 tools/lids.py 量
  *   fore: [[中心x, 中心y, 半宽, 半高], ...]，CG 里离镜头最近的东西，推镜头时比人物长得更快 */
 (function () {
   'use strict';
@@ -12,7 +13,7 @@
   void main() { v = uv; gl_Position = vec4(pos.x / view.x * 2.0 - 1.0, 1.0 - pos.y / view.y * 2.0, 0.0, 1.0); }`;
   const CAST = 3, FS = `#version 300 es
   precision highp float; in vec2 v; out vec4 o;
-  uniform sampler2D from, face, shut, half_, open_; uniform float k, sharp, lids, talks; uniform vec3 flow; uniform vec4 eyes[${CAST * 2}], mouths[${CAST}]; uniform float eyeTurn[${CAST * 2}], mouthTurn[${CAST}], lid[${CAST}], talk[${CAST}]; uniform vec2 size, px; uniform vec3 tone;
+  uniform sampler2D from, face, shut, half_, open_; uniform float k, sharp, lids, talks; uniform vec3 flow; uniform vec4 eyes[${CAST * 2}], mouths[${CAST}]; uniform float eyeTurn[${CAST * 2}], eyeTop[${CAST * 2}], mouthTurn[${CAST}], lid[${CAST}], talk[${CAST}]; uniform vec2 size, px; uniform vec3 tone;
   // 放大显示时补回线条的锐度，结果限制在邻近像素范围内，不产生白边
   vec4 at(sampler2D s, vec2 v) {
     vec4 c = texture(s, v); if (sharp <= 0.0) return c; vec2 d = 1.0 / px;
@@ -23,12 +24,12 @@
   vec2 local(vec4 r, float a) { vec2 d = v * size - r.xy; float c = cos(a), s = sin(a); return vec2(d.x * c + d.y * s, d.y * c - d.x * s); }
   float area(vec4 r, float a, float soft) { vec2 q = abs(local(r, a)) / max(r.zw, 1.0); q *= q; return r.z <= 0.0 ? 0.0 : 1.0 - smoothstep(soft, 1.0, sqrt(sqrt(dot(q, q)))); }
   // 眼皮：上眼皮带着睫毛线落到闭眼的位置，下眼皮最后才合上
-  float upper(vec4 r, vec2 q, float l) { float x = q.x / max(r.z, 1.0); return mix(-r.w * 1.3, r.w * 0.35, l) + r.w * 0.25 * x * x * (1.0 - l); }
-  float closing(vec4 r, float a, float l) {
-    vec2 q = local(r, a); float soft = max(1.5, r.w * 0.11), up = upper(r, q, l), lo = mix(r.w * 1.3, r.w * 0.35, smoothstep(0.5, 1.0, l));
+  float upper(vec4 r, vec2 q, float top, float l) { float x = q.x / max(r.z, 1.0); return mix(top, r.w * 0.35, l) + r.w * 0.25 * x * x * (1.0 - l); }
+  float closing(vec4 r, float a, float top, float l) {
+    vec2 q = local(r, a); float soft = max(1.5, r.w * 0.11), up = upper(r, q, top, l), lo = mix(r.w * 1.3, r.w * 0.35, smoothstep(0.5, 1.0, l));
     return area(r, a, 0.8) * (1.0 - smoothstep(up - soft, up + soft, q.y) * (1.0 - smoothstep(lo - soft, lo + soft, q.y)) * (1.0 - smoothstep(0.82, 0.96, l)));
   }
-  float lash(vec4 r, float a, float l) { vec2 q = local(r, a); float x = q.x / max(r.z, 1.0); return area(r, a, 0.8) * (1.0 - smoothstep(0.0, max(2.2, min(r.w * 0.17, r.z * 0.1)), abs(q.y - upper(r, q, l)))) * smoothstep(0.3, 0.45, l) * (1.0 - smoothstep(0.7, 0.9, l)) * max(0.0, 1.0 - x * x * 1.3); }
+  float lash(vec4 r, float a, float top, float l) { vec2 q = local(r, a); float x = q.x / max(r.z, 1.0); return area(r, a, 0.8) * (1.0 - smoothstep(0.0, max(2.2, min(r.w * 0.17, r.z * 0.1)), abs(q.y - upper(r, q, top, l)))) * smoothstep(0.3, 0.45, l) * (1.0 - smoothstep(0.7, 0.9, l)) * max(0.0, 1.0 - x * x * 1.3); }
   // 说话时的嘴：上唇不动，下唇随开合上下走。m 是宽、高的倍率；只动嘴唇所在的椭圆 z，旁边的痣和皮肤不动，下唇以下补平整的皮肤
   vec4 lip(sampler2D s, vec4 r, float a, vec2 m, vec2 z) {
     vec2 q = local(r, a), n = q / max(r.zw, 1.0), p = q; float top = -0.3 * r.w, c = cos(a), k = sin(a);
@@ -40,7 +41,7 @@
     vec4 c = tex(face); // 换表情：眼睛趁眼皮合着的时候先换好，嘴换得干脆，其余部分慢慢过渡
     if (k < 1.0) c = mix(tex(from), c, mix(mix(k, min(k * 2.4, 1.0), max(area(eyes[0], eyeTurn[0], 0.8), area(eyes[1], eyeTurn[1], 0.8))), smoothstep(0.35, 0.6, k), area(mouths[0], mouthTurn[0], 0.8)));
     if (lids > 0.01) {
-      float m = 0.0, e = 0.0; for (int i = 0; i < ${CAST * 2}; i++) { float l = lid[i / 2]; if (l > 0.01) { m = max(m, closing(eyes[i], eyeTurn[i], l)); e = max(e, lash(eyes[i], eyeTurn[i], l)); } }
+      float m = 0.0, e = 0.0; for (int i = 0; i < ${CAST * 2}; i++) { float l = lid[i / 2]; if (l > 0.01) { m = max(m, closing(eyes[i], eyeTurn[i], eyeTop[i], l)); e = max(e, lash(eyes[i], eyeTurn[i], eyeTop[i], l)); } }
       c = mix(c, tex(shut), m); c.rgb = mix(c.rgb, vec3(0.17, 0.11, 0.11) * c.a, e * 0.7);
     }
     if (talks > 0.0) for (int i = 0; i < ${CAST}; i++) if (talk[i] > 0.0) {
@@ -59,6 +60,8 @@
   const NO_BLINK = 'closed laugh surprise dizzy dot bliss panic', NO_TALK = 'laugh dizzy dot bliss panic';
   // 说话时嘴最多张多大。ROUND 里的表情不能咧着嘴说话，改用“惊讶”那张的小圆嘴
   const ROUND = { serious: 0.85, sad: 0.7, teary: 0.75, jito: 0.5, surprise: 1, pout: 0.5, sulk: 0.5 }, WIDE = { shy: 0.48, tender: 0.75, tease: 0.85, normal: 0.9 };
+  // 同一个表情每个人画得不一样，例外写在立绘参数的 look 里。blink: 会眨的眼睛，眨单眼时只写睁着的那只；talk: 说话时嘴张多大，0 是不动；rest: 本来就张着嘴的表情，说话时和哪张的嘴轮流
+  const lookOf = (R, e = '-') => ({ blink: NO_BLINK.includes(e) ? [] : [0, 1], talk: NO_TALK.includes(e) ? 0 : ROUND[e] || WIDE[e] || 1, ...(R.look || {})[e] });
 
   let gl, cv, prog, U = {}, vbo, count, failed = false, view = [1280, 720, 1];
   const textures = new Map(), states = {};
@@ -67,7 +70,7 @@
     gl = cv.getContext('webgl2', { premultipliedAlpha: true, alpha: true, antialias: true, preserveDrawingBuffer: true }); if (!gl) { failed = true; return; }
     const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
     prog = gl.createProgram(); gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(prog); gl.useProgram(prog);
-    for (const n of ['view', 'from', 'face', 'shut', 'half_', 'open_', 'k', 'lids', 'talks', 'flow', 'sharp', 'eyes', 'mouths', 'eyeTurn', 'mouthTurn', 'lid', 'talk', 'size', 'px', 'tone']) U[n] = gl.getUniformLocation(prog, n);
+    for (const n of ['view', 'from', 'face', 'shut', 'half_', 'open_', 'k', 'lids', 'talks', 'flow', 'sharp', 'eyes', 'mouths', 'eyeTurn', 'eyeTop', 'mouthTurn', 'lid', 'talk', 'size', 'px', 'tone']) U[n] = gl.getUniformLocation(prog, n);
     ['from', 'face', 'shut', 'half_', 'open_'].forEach((n, i) => gl.uniform1i(U[n], i));
     const idx = []; for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) { const a = j * (NX + 1) + i, b = a + 1, c = a + NX + 1, d = c + 1; idx.push(a, b, c, b, d, c); } count = idx.length;
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(idx), gl.STATIC_DRAW);
@@ -111,7 +114,7 @@
 
   function step(S, R, P, t) {
     let dt = t - S.t; S.t = t; if (dt < 0 || dt > 0.25) dt = 0.016;
-    const pose = HEAD[P.expr] || [0, 0, 0], speaks = P.talk && !NO_TALK.includes(P.expr || '-'), talk = P.talk ? 1 : 0, n = (a, b) => Math.sin(t * a + b) * 0.6 + Math.sin(t * a * 1.73 + b * 2.1) * 0.4, M = R.motion || {}, m = k => (M[k] === undefined ? 1 : M[k]);
+    const pose = HEAD[P.expr] || [0, 0, 0], look = lookOf(R, P.expr), talk = P.talk ? 1 : 0, n = (a, b) => Math.sin(t * a + b) * 0.6 + Math.sin(t * a * 1.73 + b * 2.1) * 0.4, M = R.motion || {}, m = k => (M[k] === undefined ? 1 : M[k]);
     S.talk += (talk - S.talk) * (1 - Math.exp(-dt * 6)); t *= m('speed');
     const goal = { yaw: pose[0] + (n(0.5, 0.4) * 0.35 + S.talk * n(1.9, 2) * 0.22) * m('yaw') + (P.turn || 0) * 0.6, nod: pose[1] + (n(0.62, 1.7) * 0.3 + S.talk * n(2.7, 0.5) * 0.4) * m('nod'), roll: pose[2] + (n(0.41, 3) * 0.014 + S.talk * n(1.4, 1) * 0.008) * m('roll') + clamp(P.tilt || 0, -0.1, 0.1) * 0.5, lean: n(0.33, 5) * 0.0035 * m('roll') + (P.tilt || 0) * 0.55 };
     if (P.expr === 'dizzy') { goal.yaw += Math.sin(t * 2.6) * 0.7; goal.roll += Math.sin(t * 2.6 + 1) * 0.045; } if (P.expr === 'panic') goal.yaw += Math.sin(t * 9) * 0.3;
@@ -129,7 +132,7 @@
       for (let j = 0; j < N; j++) { const a = (goal - q.x) * s.stiff - q.v * s.damp; q.v += a * h; q.x += q.v * h; } q.o = s.max * Math.tanh(q.x / s.max);
     });
     // 口型：有语音时跟随音量（P.mouth，0 到 1），没有时约每秒开合一次，停下时合拢
-    const slow = clamp(Math.sin(t * 7.2) * 0.6 + Math.sin(t * 4.3 + 1) * 0.45 + 0.12, 0, 0.85), want = speaks ? (typeof P.mouth === 'number' ? P.mouth : slow) * (ROUND[P.expr] || WIDE[P.expr] || 1) : 0;
+    const slow = clamp(Math.sin(t * 7.2) * 0.6 + Math.sin(t * 4.3 + 1) * 0.45 + 0.12, 0, 0.85), level = typeof P.mouth === 'number' ? P.mouth : slow, want = P.talk ? (look.rest ? 1 - level : level) * look.talk : 0;
     S.mouth += (want - S.mouth) * (1 - Math.exp(-dt * 11));
   }
 
@@ -148,12 +151,15 @@
     for (let n = 0; n < D.length; n += 4) { D[n] = place.x + D[n] * place.u; D[n + 1] = place.y + D[n + 1] * place.u; }
     gl.viewport(0, 0, cv.width, cv.height); gl.clear(gl.COLOR_BUFFER_BIT); gl.bufferData(gl.ARRAY_BUFFER, D, gl.DYNAMIC_DRAW);
     const round = ROUND[P.expr] && imgs.round, list = [S.from, S.face, imgs.shut, round || imgs.half, round || imgs.open]; gl.activeTexture(gl.TEXTURE7); list.forEach(texture); list.forEach((im, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, texture(im)); });
-    const pad = (a, n) => Object.assign(new Float32Array(n), a), eyes = cast.flatMap(r => [0, 1].map(i => oval((r.eyes || [])[i]))), mouths = cast.map(r => oval(r.mouth)), still = imgs.shut === imgs.face || NO_BLINK.includes(P.expr || '-');
+    const pad = (a, n) => Object.assign(new Float32Array(n), a), mouths = cast.map(r => oval(r.mouth)), { blink } = lookOf(R, P.expr), still = imgs.shut === imgs.face || !blink.length;
     const sw = t - S.at, swap = S.from === S.face || imgs.shut === imgs.face || S.from === imgs.shut || sw < 0 || sw > 0.32 ? 0 : sw < 0.06 ? sw / 0.06 : sw < 0.15 ? 1 : (1 - (sw - 0.15) / 0.17) ** 2; // 换表情时顺势眨一下
+    const eyes = cast.flatMap(r => [0, 1].map(i => oval(swap || blink.includes(i) ? (r.eyes || [])[i] : null)));
+    // 睫毛线在眼皮落到三成多时开始看得见，这时要正好在睁眼的睫毛上；半眯的眼睛睫毛低，R.lid 写着每个表情的上睫毛离眼睛中心多远
+    const tops = eyes.map((e, i) => { const top = R.lid && (R.lid[P.expr] || R.lid.normal)[i]; return top === undefined ? -1.3 * e[3] : (top - 0.131 * e[3]) / 0.625; });
     const lid = cast.map(r => (r.eyes ? Math.max(swap, still ? 0 : 1 - Art.blinkAt(t, r.seed || 0.8)) : 0)), talk = cast.map((r, i) => (r.mouth ? S.cast[i].mouth : 0));
     gl.uniform2f(U.view, view[0], view[1]); gl.uniform1f(U.k, smooth(0, 0.25, t - S.at)); gl.uniform1f(U.sharp, clamp((place.u * view[2] / big - 0.95) * 1.5, 0, 0.9)); gl.uniform2f(U.size, w, h); gl.uniform2f(U.px, imgs.face.naturalWidth, imgs.face.naturalHeight);
     gl.uniform3fv(U.tone, P.tone || [1, 1, 1]); gl.uniform1f(U.lids, Math.max(...lid)); gl.uniform1fv(U.lid, pad(lid, CAST)); gl.uniform1f(U.talks, Math.max(...talk)); gl.uniform3fv(U.flow, round ? [P.expr === 'surprise' ? 0.75 : 0.3, 0.42, 1.2] : [imgs.half === imgs.open ? -1 : 0, 0, 0]); gl.uniform1fv(U.talk, pad(talk, CAST));
-    gl.uniform4fv(U.eyes, pad(eyes.flatMap(e => e.slice(0, 4)), CAST * 8)); gl.uniform1fv(U.eyeTurn, pad(eyes.map(e => e[4]), CAST * 2)); gl.uniform4fv(U.mouths, pad(mouths.flatMap(m => m.slice(0, 4)), CAST * 4)); gl.uniform1fv(U.mouthTurn, pad(mouths.map(m => m[4]), CAST));
+    gl.uniform4fv(U.eyes, pad(eyes.flatMap(e => e.slice(0, 4)), CAST * 8)); gl.uniform1fv(U.eyeTurn, pad(eyes.map(e => e[4]), CAST * 2)); gl.uniform1fv(U.eyeTop, pad(tops, CAST * 2)); gl.uniform4fv(U.mouths, pad(mouths.flatMap(m => m.slice(0, 4)), CAST * 4)); gl.uniform1fv(U.mouthTurn, pad(mouths.map(m => m[4]), CAST));
     gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_SHORT, 0); return cv;
   }
   // 按一个人的动作移动网格顶点；D 每个顶点四个数，前两个是原图坐标
