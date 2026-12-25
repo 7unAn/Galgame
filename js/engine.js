@@ -184,8 +184,9 @@
 
   // ---------- 面板 ----------
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
-  function panel(title, ...nodes) { $('#panel').classList.remove('wide'); $('#panel h2').textContent = title; $('#body').replaceChildren(...nodes); $('#panel').hidden = false; $('#body').scrollTop = 0; }
-  function closePanel() { $('#panel').hidden = true; }
+  let cancelFlow;
+  function panel(title, ...nodes) { cancelFlow?.(); $('#panel').classList.remove('wide'); $('#panel h2').textContent = title; $('#body').replaceChildren(...nodes); $('#panel').hidden = false; $('#body').scrollTop = 0; }
+  function closePanel() { cancelFlow?.(); $('#panel').hidden = true; }
   function tile(title, sub, onclick, disabled) { const b = el('button', 'tile'), d = el('div', '', title); if (sub) d.append(el('small', '', sub)); b.append(d); b.disabled = !!disabled; b.onclick = onclick; return b; }
   let armed = null; // 覆盖与删除都需要再点一次确认
   function confirmTwice(key, msg, fn) { if (armed === key) { armed = null; fn(); } else { armed = key; toast(msg); setTimeout(() => { if (armed === key) armed = null; }, 2500); } }
@@ -259,10 +260,6 @@
     const s = Script.trace(book, n.pc), mine = ops.slice(n.pc, n.to), cg = mine.some(o => o.op === 'cg' && o.args[0] !== 'off');
     for (const o of mine) { Script.apply(book, s, o); if (o.op === 'say' && (cg ? s.cg : s.chars.some(ch => !n.route.id || ch.id === n.route.id))) break; } return s;
   }
-  async function thumb(n) {
-    if (!thumbs[n.pc]) { const cv = el('canvas'), c = cv.getContext('2d'); cv.width = 640; cv.height = 360; c.scale(0.5, 0.5); if (!(await Scenes.freeze(c, sight(n)))) return null; thumbs[n.pc] = cv; }
-    return thumbs[n.pc];
-  }
   const sketch = (w, h) => { const cv = el('canvas'); cv.width = w; cv.height = h; return cv; };
   const copy = (cv, from) => { const c = cv.getContext('2d'); c.imageSmoothingQuality = 'high'; if (from) c.drawImage(from, 0, 0, cv.width, cv.height); };
   // 从某一段的开头读。这一次读过的就按读过的路线回去，没读过的从这条线的选项推演过来
@@ -274,20 +271,57 @@
     const save = S ? { S } : store.get('auto', null), here = !save ? -1 : S ? S.pc : locate(save), now = here < 0 ? null : nodeAt(here), trail = (save && save.S.trail) || [];
     // 这一次走过的路：现在这条线读到这里为止，前面的线读到离开它的那个选择为止
     const walked = n => !!now && (n.route === now.route ? n.pc <= here : n.pc <= n.route.ask && now.pc > n.pc && (n.route === ROUTES[0] || trail.some(l => routeAt(labels[l]) === n.route)));
-    const box = el('div', 'flow'), about = el('div', 'about'), tree = el('div', 'tree'), queue = [];
-    // 小图一张一张画，先画右边的大图；图片包还没到的放回队尾，过一会儿再试
-    let drawing = false; const draw = async (...job) => { queue.unshift(job); if (drawing) return; drawing = true; while (queue.length && !$('#panel').hidden && box.isConnected) { const [n, cv] = queue.shift(), from = await thumb(n); if (from) copy(cv, from); else { queue.push([n, cv]); await new Promise(r => setTimeout(r, 300)); } } drawing = false; };
+    const box = el('div', 'flow'), about = el('div', 'about'), tree = el('div', 'tree');
+    // 同一段的卡片和详情共用一次绘制。只保留最新的详情，重试等候时让其他段先画。
+    const jobs = new Map(), retry = [300, 900, 2700], controller = new AbortController();
+    const live = () => !controller.signal.aborted && !$('#panel').hidden && box.isConnected;
+    let selected, preview, drawing = false;
+    async function draw() {
+      if (drawing) return;
+      drawing = true;
+      try {
+        while (live()) {
+          let job = jobs.get(selected);
+          if (!job || job.timer != null) job = [...jobs.values()].find(j => j.timer == null);
+          if (!job) break;
+          const { n, cards } = job;
+          const from = sketch(640, 360), c = from.getContext('2d'); c.scale(0.5, 0.5);
+          let ok = false;
+          try {
+            if (!job.scene) job.scene = sight(n);
+            ok = await Scenes.freeze(c, job.scene, controller.signal);
+          } catch (e) { if (live()) console.warn('流程图绘制失败', n.name, e); }
+          if (!live()) return;
+          if (!ok && job.attempt < retry.length) {
+            job.timer = setTimeout(() => { job.timer = null; draw(); }, retry[job.attempt++]);
+            continue;
+          }
+          jobs.delete(n.pc);
+          if (!ok) continue;
+          thumbs[n.pc] = from;
+          for (const cv of cards) copy(cv, from);
+          if (selected === n.pc) copy(preview, from);
+        }
+      } finally { drawing = false; }
+    }
     const detail = (n, route) => {
       const open = met(n), cv = sketch(600, 338), go = el('button', 'go', n === now ? '回到这一段的开头' : '从这里开始读'), when = sight(n).title; go.disabled = !open; go.onclick = () => visit(n, route);
       about.replaceChildren(cv, el('small', '', `${n.route.name}　${when}`), el('h3', '', n.name), el('p', '', open ? n.note : '还没读到这里，读过以后会出现画面和简介。'));
-      if (open) draw(n, cv);
+      selected = open ? n.pc : null; preview = cv;
+      if (open && thumbs[n.pc]) copy(cv, thumbs[n.pc]);
+      draw();
       if (open && n.ask) about.append(el('small', '', '这里的选择会决定走哪条线'), ...n.ask.list.map(c => { const r = routeAt(labels[c.to]), p = el('p', 'way', c.text); p.append(el('em', '', r === n.route ? '继续' + r.name : r.id ? '进入' + r.name : `通往「${nodeAt(labels[c.to]).name}」`)); return p; }));
       if (n.end) about.append(el('small', '', '结局'), el('p', 'way', prog.end[n.endId] || prog.flow ? `「${n.end.name}」` : n.end.hint)); about.append(go);
       if (back) { const b = el('button', 'go plain', '回到跳转前的进度'); b.onclick = () => restore(back); about.append(b); }
     };
     const card = (n, route = n.route, cls = '') => {
       const b = el('button', `node ${cls}`), open = met(n), cv = sketch(150, 84), on = walked(n) && (n.route === route || trail.some(l => routeAt(labels[l]) === route)); b.append(cv, el('span', '', n.name)); if (n.ask) b.append(el('i', '', '◆'));
-      b.classList.toggle('shut', !open); b.classList.toggle('walked', on); if (n === now && on) b.classList.add('now'); if (open) queue.push([n, cv]);
+      b.classList.toggle('shut', !open); b.classList.toggle('walked', on); if (n === now && on) b.classList.add('now');
+      if (open && thumbs[n.pc]) copy(cv, thumbs[n.pc]);
+      else if (open) {
+        if (!jobs.has(n.pc)) jobs.set(n.pc, { n, cards: [], attempt: 0 });
+        jobs.get(n.pc).cards.push(cv);
+      }
       b.onclick = () => { for (const x of tree.querySelectorAll('.on')) x.classList.remove('on'); b.classList.add('on'); detail(n, route); }; return b;
     };
     const [trunk, ...rest] = ROUTES, lanes = rest.filter(r => r.id), of = r => NODES.filter(n => n.route === r), stem = el('div', 'trunk'), forks = el('div', 'lanes'), note = el('p', 'legend', '◆ 会走到不同结局的选择'), fork = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); if (!prog.flow) note.append(opener(flow, () => { prog.flow = 1; }));
@@ -301,6 +335,11 @@
     const gone = r => of(r).some(walked); fork.setAttribute('viewBox', '0 0 856 26'); fork.innerHTML = lanes.map((r, i) => [gone(r), i]).sort((a, b) => a[0] - b[0]).map(([on, i]) => `<path${on ? ' class="walked"' : ''} d="M${(of(trunk).length - 1) * 292 + 36} 0V13H${i * 292 + 36}V26"/>`).join('');
     tree.append(stem, fork, forks); box.append(tree, about); panel('流程', box); $('#panel').classList.add('wide');
     const st = el('small'), b = el('b', '', now ? now.route.name : ''); if (now) { b.style.color = (GAME.colors || {})[now.route.id] || ''; st.append(S ? '现在在 ' : '上次读到 ', b, `　${now.name}`); } else st.textContent = '还没开始读'; $('#panel h2').append(st);
+    cancelFlow = () => {
+      controller.abort();
+      for (const job of jobs.values()) clearTimeout(job.timer);
+      jobs.clear(); cancelFlow = null;
+    };
     (tree.querySelector('.now') || tree.querySelector('.node')).click();
   }
   function config() {

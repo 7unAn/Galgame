@@ -81,7 +81,14 @@
   }
   function picture(group, name) { const im = load(group + '/' + name); return im && im.complete && im.naturalWidth ? im : null; }
   // 启动时建好全部图片，先解码常用的几张；其余由 warm 在用到之前解码，避免换表情时卡顿。后到的图片包载入后再调用一次，只补新图
-  const decode = key => load(key) && images[key].decode().catch(() => console.warn(`图片 ${key} 无法载入`));
+  const decoding = new Map();
+  function decode(key) {
+    const im = load(key); if (!im) return;
+    if (!decoding.has(key)) decoding.set(key, im.decode()
+      .catch(() => console.warn(`图片 ${key} 无法载入`))
+      .finally(() => decoding.delete(key)));
+    return decoding.get(key);
+  }
   function preload() {
     const keys = []; for (const g in window.ART_PACK || {}) for (const n in window.ART_PACK[g]) { load(g + '/' + n); if (['normal', 'smile', 'closed', 'talk1', 'talk2', 'surprise', 'bookshop', 'street', 'title-0', 'title-0-closed'].includes(n)) keys.push(g + '/' + n); }
     return Promise.all(keys.map(decode));
@@ -682,9 +689,21 @@
     const light = ambient(id, bgId); c.save(); c.globalAlpha = alpha; person(c, id, P, t, x, 236 + 74 * near, 0.9 * (1 + 0.5 * near), light, true); c.restore();
   }
   /** 剧情里某一刻的静止画面，给小图用，不影响正在演的动作。S 是剧情状态；图片还没载入时返回 false */
-  async function freeze(c, S) {
+  async function freeze(c, S, signal) {
+    if (signal?.aborted) return false;
     const cast = S.cg ? [] : S.chars.map(ch => [ch, named(ch.id, ch.expr, S.wear[ch.id])]), keys = S.cg ? ['cg/' + S.cg.join('-')] : ['bg/' + S.bg, ...cast.map(([ch, n]) => ch.id + '/' + n)];
-    await Promise.all(keys.map(decode)); if (!keys.every(k => picture(...k.split('/')))) return false;
+    if (!keys.every(load)) return false;
+    // 只取消本次等待，保留剧情预载和其他面板共用的图片解码。
+    let timer, stop;
+    const cancelled = new Promise(resolve => {
+      stop = () => resolve(false);
+      timer = setTimeout(stop, 5000);
+      signal?.addEventListener('abort', stop, { once: true });
+    });
+    try {
+      if (!await Promise.race([Promise.all(keys.map(decode)), cancelled])) return false;
+    } finally { clearTimeout(timer); signal?.removeEventListener('abort', stop); }
+    if (signal?.aborted || !keys.every(k => picture(...k.split('/')))) return false;
     cover(c, picture(...keys[0].split('/')), 0, 1.015);
     for (const [ch, n] of cast) { const im = picture(ch.id, n), A = Art.CHARS[ch.id].art, u = A.unit * 0.9, w = (A.rig.size || im.naturalWidth) * u; c.drawImage(im, ch.x - A.cx * u, 252 - A.eyeY * u, w, w * im.naturalHeight / im.naturalWidth); }
     return true;
