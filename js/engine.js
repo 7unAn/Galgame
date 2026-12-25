@@ -275,8 +275,8 @@
     // 这一次走过的路：现在这条线读到这里为止，前面的线读到离开它的那个选择为止
     const walked = n => !!now && (n.route === now.route ? n.pc <= here : n.pc <= n.route.ask && now.pc > n.pc && (n.route === ROUTES[0] || trail.some(l => routeAt(labels[l]) === n.route)));
     const box = el('div', 'flow'), about = el('div', 'about'), tree = el('div', 'tree'), queue = [];
-    // 小图一张一张画；图片包还没到的先放回队尾，过一会儿再试
-    let drawing = false; const draw = async (...job) => { queue.push(job); if (drawing) return; drawing = true; while (queue.length && !$('#panel').hidden && box.isConnected) { const [n, cv] = queue.shift(), from = await thumb(n); if (from) copy(cv, from); else { queue.push([n, cv]); await new Promise(r => setTimeout(r, 300)); } } drawing = false; };
+    // 小图一张一张画，先画右边的大图；图片包还没到的放回队尾，过一会儿再试
+    let drawing = false; const draw = async (...job) => { queue.unshift(job); if (drawing) return; drawing = true; while (queue.length && !$('#panel').hidden && box.isConnected) { const [n, cv] = queue.shift(), from = await thumb(n); if (from) copy(cv, from); else { queue.push([n, cv]); await new Promise(r => setTimeout(r, 300)); } } drawing = false; };
     const detail = (n, route) => {
       const open = met(n), cv = sketch(600, 338), go = el('button', 'go', n === now ? '回到这一段的开头' : '从这里开始读'), when = sight(n).title; go.disabled = !open; go.onclick = () => visit(n, route);
       about.replaceChildren(cv, el('small', '', `${n.route.name}　${when}`), el('h3', '', n.name), el('p', '', open ? n.note : '还没读到这里，读过以后会出现画面和简介。'));
