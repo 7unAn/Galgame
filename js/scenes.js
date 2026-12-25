@@ -577,7 +577,7 @@
   // ---------- 图片版背景与 CG ----------
   // 各背景的动态效果写在 js/cg-art.js 的 BG_FX 和 CG_FX，坐标按 1280×720：
   // snow 是能看到雪的窗户 [[左, 上, 右, 下], ...]，null 表示在室外；glow 是灯 [x, y, 半径, 颜色]；twinkle 是会闪的小灯；steam 是热气 [x, y, 大小]；
-  // sky 换一张天更蓝的同构图背景来找玻璃（阴天的灰白天空认不出来）；big 是窗外雪片的大小；motes 浮尘；confetti 彩纸；tone 站在这里的人物受到的环境光颜色；sweep 车窗外掠过的光；shake 车厢的轻微颠簸
+  // sky 换一张天更蓝的同构图背景来找玻璃（阴天的灰白天空认不出来）；big 是窗外雪片的大小；motes 浮尘；powder 屋里飘落的糖粉，数字是快慢；confetti 彩纸；tone 站在这里的人物受到的环境光颜色；sweep 车窗外掠过的光；shake 车厢的轻微颠簸
   const FX = window.BG_FX || {};
   // 铺满画面并极缓慢地漂移，返回图片所在的位置
   function cover(c, im, t, zoom = 1.03, dy = 0) {
@@ -607,7 +607,7 @@
     (F.twinkle || []).forEach(([x, y, r], i) => glow(c, x, y, r || 26, 'rgba(255,226,160,.75)', 0.25 + 0.6 * Math.max(0, Math.sin(t * (0.7 + (i % 5) * 0.23) + i * 2.4)) ** 2));
     for (const [x, y, k] of F.steam || []) vapor(c, x, y, t, k || 1);
     if (F.sweep) { const x = ((t * 330) % 2600) - 600, g = c.createLinearGradient(x, 0, x + 420, 120); g.addColorStop(0, 'rgba(255,240,214,0)'); g.addColorStop(0.5, 'rgba(255,240,214,.13)'); g.addColorStop(1, 'rgba(255,240,214,0)'); c.globalCompositeOperation = 'lighter'; c.fillStyle = g; c.fillRect(-20, -20, W + 40, H + 40); c.globalCompositeOperation = 'source-over'; }
-    if (F.motes) dust(c, t); if (F.confetti) confetti(c, t); c.restore();
+    if (F.powder) flakes(c, t * F.powder, false, clear); if (F.motes) dust(c, t); if (F.confetti) confetti(c, t); c.restore();
   }
   // 柔边的雪：远处细密而慢，近处大而虚；只在室外才有近景
   const puff = () => still('puff', c => { const g = c.createRadialGradient(40, 40, 0, 40, 40, 40); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.45, 'rgba(255,255,255,.75)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, 80, 80); });

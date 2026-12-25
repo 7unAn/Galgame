@@ -4,7 +4,7 @@
   // [文件, 图片组, 名字的开头]。新加的 CG 放进哪个文件，就把编号写到哪一行。写错了也读得到，只是要多等同组的其他包
   const FILES = [
     ['assets/cg/pack.js', 'cg', /^(hotpot|page|snow)-/], ['assets/cg/pack2.js', 'cg', /^(fitting|latte|rules)-/], ['assets/cg/near.js', 'cg', /^(collar|foam|scarf)-/], ['assets/wear/pack.js', 'xu', /^knit-/], ['assets/wear/pack2.js', 'xinghe', /^casual-/],
-    ['assets/cg/pack3.js', 'cg', /^(morning|tram|press|stage|shrine)-/], ['assets/cg/near2.js', 'cg', /^(lap|paint|ribbon)-/], ['assets/wear/pack3.js', 'sumian', /^coat-/],
+    ['assets/cg/pack3.js', 'cg', /^(morning|tram|press|stage|shrine)-/], ['assets/cg/near2.js', 'cg', /^(lap|paint|ribbon)-/], ['assets/wear/pack3.js', 'sumian', /^coat-/], ['assets/cg/roam.js', 'cg', /^k_/],
   ];
   const PATIENCE = 20000, jobs = {}, ended = {};
   const load = src => jobs[src] || (jobs[src] = new Promise(done => { const s = document.createElement('script'); s.src = src; s.onload = s.onerror = () => { ended[src] = 1; done(); }; document.body.append(s); }));

@@ -13,6 +13,7 @@
   cg/title.js                                             标题图
   cg/pack.js、pack2.js、pack3.js                          剧情 CG，按剧情先后分成三份
   cg/near.js、near2.js                                    近景 CG
+  cg/roam.js                                              自由行动的 CG（编号以 k_ 开头）
   wear/pack.js、pack2.js、pack3.js                        知遥、星禾、木绵换的衣服
 
 换图以后重新运行：python3 tools/pack-art.py
@@ -82,11 +83,14 @@ for group, limit in (('xu', 1600), ('xinghe', 1600), ('sumian', 1600), ('bg', 25
     if group == 'cg':
         title = {n: images.pop(n) for n in list(images) if n.startswith('title-')}
         near = {n: images.pop(n) for n in list(images) if n.split('-')[0] in NEAR}
+        roam = {n: images.pop(n) for n in list(images) if n.startswith('k_')}
         write('cg/title', group, title)
         for name, ids in FIRST:
             write(name, group, {n: images.pop(n) for n in list(images) if n.split('-')[0] in ids})
         write('cg/pack3', group, images)
         halves('cg/near', group, near)
+        if roam:
+            write('cg/roam', group, roam)
         continue
     dressed = {n: images.pop(n) for n in list(images) if group != 'bg' and '-' in n}
     write(f'{group}/pack', group, images)

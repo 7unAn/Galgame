@@ -289,7 +289,7 @@
       }
       cut(c);
     } },
-    k_roof: { title: '两只手的口袋', char: 'xinghe', camera: [[640, 350, 1.12], [640, 360, 1], 12], variants: [{ name: '一整个镇子的灯', expr: 'tender', wear: 'casual' }, { name: '余量一厘米', expr: 'shy', wear: 'casual', close: 0.7 }, { name: '录取通知', expr: 'closed', wear: 'casual', close: 1.15 }], draw(c, t, v) {
+    k_roof: { title: '两只手的口袋', char: 'xinghe', camera: [[640, 350, 1.12], [640, 360, 1], 12], variants: [{ name: '一整个镇子的灯', expr: 'tender', wear: 'casual' }, { name: '余量一厘米', expr: 'shy', wear: 'casual', close: 0.7 }, { name: '录取通知', expr: 'closed', wear: 'casual', close: 1.15 }, { name: '嘴巴是热的', expr: 'laugh', wear: 'casual', close: 0.7 }], draw(c, t, v) {
       let g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#0a1330'); g.addColorStop(0.55, '#2a3f73'); g.addColorStop(1, '#5d6ea4'); c.fillStyle = g; c.fillRect(-60, -60, W + 120, H + 120);
       for (let i = 0; i < 70; i++) { const x = (i * 197) % 1300, y = (i * 83) % 300; c.fillStyle = `rgba(255,255,255,${0.25 + 0.5 * Math.abs(Math.sin(t * 0.8 + i))})`; c.fillRect(x, y, 2, 2); }
       const dx = Math.sin(t * 0.12) * 10; c.fillStyle = '#1b2a54'; c.beginPath(); c.moveTo(-60, 420); for (let x = -60; x <= 1340; x += 100) c.quadraticCurveTo(x + 50, 330 - (x * 7) % 60, x + 100, 390); c.lineTo(1340, 720); c.lineTo(-60, 720); c.fill();
