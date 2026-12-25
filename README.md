@@ -41,7 +41,7 @@
 
 表情：normal smile laugh serious shy sad surprise tease tender closed。《夜航书店》另有 pout（鼓脸）jito（半眯眼）sulk（闹别扭）dizzy（转圈眼）dot（豆豆眼）bliss（幸福）proud（得意）panic（慌张）teary（泪汪汪）。
 
-改完后可运行 `node tests/check-story.js`，它会检查标签、素材名、走不到的段落和无法达成的结局。
+改完后可运行 `node tests/check-story.js`，它会检查标签、素材名、走不到的段落和无法达成的结局。想看画面，运行 `node tests/look.js bookstore.html 截图文件夹`，它用电脑上已有的 Chrome 把鉴赏里的 CG 逐张打开截图，并列出缺图和报错。
 
 ## 加入自己的动态 CG
 

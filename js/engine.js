@@ -257,7 +257,8 @@
       $('#vvars').replaceChildren(...items.map(([k, name]) => { const b = el('button', k === viewer.v ? 'on' : '', name); b.onclick = () => { if (viewer.char) react(viewer.v, k); else transition(); viewer.v = k; draw(); }; return b; }));
     };
     draw(); lab();
-    closePanel(); $('#title').hidden = true; $('#viewer').hidden = false; $('#viewer').classList.remove('clean');
+    closePanel(); $('#title').hidden = true; $('#viewer').hidden = false; $('#viewer').classList.remove('clean', 'rows');
+    const bar = $('#viewer .vbar'); if (bar.scrollWidth > bar.clientWidth) $('#viewer').classList.add('rows'); // 差分多得一行放不下时分成两行，免得把「返回」挤出画面
   }
   // 声线试听：assets/voice/lab/env.js 登记过样音的人物，画面上方多一排按钮，点了就由立绘说出来
   function lab() {
