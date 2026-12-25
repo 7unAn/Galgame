@@ -1,17 +1,24 @@
 #!/usr/bin/env python3
-"""把图片素材打包成网页能读取的 pack.js。
+"""把图片素材打包成网页能读取的 .js 文件。
 
-  assets/xu、xinghe、sumian  三位女主角的立绘差分（透明 PNG，文件名就是表情名；换装写成「服装-表情名」，单独打包到 assets/wear）
+  assets/xu、xinghe、sumian  三位女主角的立绘差分（透明 PNG，文件名就是表情名；换装写成「服装-表情名」）
   assets/bg                  背景（文件名就是背景名）
   assets/cg                  CG（<编号>-<差分号>.png，闭眼和说话的差分加 -closed、-talk）
 
 双击打开网页时，浏览器不允许动作系统直接读取本地图片，打包成数据后就可以。
 装了 Pillow 会先缩到合适尺寸并压成 WebP；没有装就直接打包 PNG，文件较大。
-CG 和换装较多，各自平均分成 pack.js 和 pack2.js 两个文件。
+打包结果（bookstore.html 按这些名字载入，前五个开场就要用，其余等标题出来再载入）：
+
+  xu/pack.js、xinghe/pack.js、sumian/pack.js、bg/pack.js  立绘和背景
+  cg/title.js                                             标题图
+  cg/pack.js、pack2.js                                    剧情 CG
+  cg/near.js、near2.js                                    近景 CG
+  wear/pack.js、pack2.js、pack3.js                        知遥、星禾、木绵换的衣服
+
 换图以后重新运行：python3 tools/pack-art.py
-加上 --web <文件夹> 会另外生成一套较小的 <组>.js（另有 cg2.js 和 wear2.js），用于在线试玩页，不改动本机的 pack.js。
+加上 --web <文件夹> 会在那个文件夹里生成同样结构、尺寸较小的一套，用于在线试玩页，不改动本机的包。
 在线版里，CG 的闭眼和说话差分只用得到眼睛和嘴附近，其余部分糊掉省体积；位置在 tools/cg-boxes.txt，
-每行是「文件名 [[左, 上, 宽, 高], ...]」，按 1672 宽的坐标。
+每行是「文件名 [[左, 上, 宽, 高], ...]」，按 1672 宽的坐标，由 node tools/cg-boxes.js 从 js/cg-art.js 算出来。
 """
 import base64, io, json, pathlib, sys
 
@@ -23,11 +30,8 @@ except ImportError:
 
 assets = pathlib.Path(__file__).resolve().parent.parent / 'assets'
 web = pathlib.Path(sys.argv[sys.argv.index('--web') + 1]) if '--web' in sys.argv else None
-if web:
-    web.mkdir(parents=True, exist_ok=True)
-
-
 BOXES = dict(line.split(' ', 1) for line in (pathlib.Path(__file__).parent / 'cg-boxes.txt').read_text().splitlines() if line.strip())
+NEAR = {'scarf', 'lap', 'collar', 'paint', 'foam', 'ribbon'}  # 近景 CG 的编号
 
 
 def data(path, limit, quality):
@@ -47,25 +51,23 @@ def data(path, limit, quality):
     return 'data:image/webp;base64,' + base64.b64encode(out.getvalue()).decode()
 
 
-def write(pack, groups):
-    pack.parent.mkdir(exist_ok=True)
-    pack.write_text('(p => { for (const [g, m] of Object.entries(' + json.dumps(groups) + ')) p[g] = Object.assign(p[g] || {}, m); })(window.ART_PACK = window.ART_PACK || {});\n')
-    print(f'{pack.name}（{"、".join(groups)}）：{sum(map(len, groups.values()))} 张，{pack.stat().st_size / 1e6:.1f} MB')
+def write(name, group, images):
+    pack = (web or assets) / f'{name}.js'
+    pack.parent.mkdir(parents=True, exist_ok=True)
+    pack.write_text('(p => { for (const [g, m] of Object.entries(' + json.dumps({group: images}) + ')) p[g] = Object.assign(p[g] || {}, m); })(window.ART_PACK = window.ART_PACK || {});\n')
+    print(f'{name}.js：{len(images)} 张，{pack.stat().st_size / 1e6:.1f} MB')
 
 
-def save(name, groups, parts=1):
-    """groups 是 {组: {图名: 数据}}，按大小平均分成 parts 个文件"""
-    images = [(g, n, u) for g, m in groups.items() for n, u in m.items()]
-    total, done, files = sum(len(u) for *_, u in images), 0, [{} for _ in range(parts)]
-    for g, n, u in images:
-        files[min(parts - 1, done * parts // total)].setdefault(g, {})[n] = u
+def halves(name, group, images):
+    """按大小平均分成两个文件：name.js 和 name2.js"""
+    total, done, parts = sum(map(len, images.values())), 0, ({}, {})
+    for n, u in images.items():
+        parts[done * 2 >= total][n] = u
         done += len(u)
-    for i, part in enumerate(files):
-        tail = str(i + 1) if i else ''
-        write(web / f'{name}{tail}.js' if web else assets / name / f'pack{tail}.js', part)
+    write(name, group, parts[0])
+    write(name + '2', group, parts[1])
 
 
-wear = {}
 for group, limit in (('xu', 1600), ('xinghe', 1600), ('sumian', 1600), ('bg', 2560), ('cg', 2560)):
     folder = assets / group
     files = sorted(folder.glob('*.png'))
@@ -76,10 +78,14 @@ for group, limit in (('xu', 1600), ('xinghe', 1600), ('sumian', 1600), ('bg', 25
         continue
     size, quality = ((2048, 84) if group in ('bg', 'cg') else (1536, 88)) if web else (limit, 93)
     images = {p.stem: data(p, size, quality) for p in files}
-    if group not in ('bg', 'cg'):
-        dressed = {n: images.pop(n) for n in list(images) if '-' in n}
-        if dressed:
-            wear[group] = dressed
-    save(group, {group: images}, 2 if group == 'cg' else 1)
-if wear:
-    save('wear', wear, 2)
+    if group == 'cg':
+        title = {n: images.pop(n) for n in list(images) if n.startswith('title-')}
+        near = {n: images.pop(n) for n in list(images) if n.split('-')[0] in NEAR}
+        write('cg/title', group, title)
+        halves('cg/pack', group, images)
+        halves('cg/near', group, near)
+        continue
+    dressed = {n: images.pop(n) for n in list(images) if group != 'bg' and '-' in n}
+    write(f'{group}/pack', group, images)
+    if dressed:
+        write({'xu': 'wear/pack', 'xinghe': 'wear/pack2', 'sumian': 'wear/pack3'}[group], group, dressed)

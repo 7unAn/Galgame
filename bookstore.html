@@ -19,7 +19,7 @@
       <button data-act="new">开始游戏</button><button data-act="continue">继续游戏</button><button data-act="load">读取存档</button>
       <button data-act="chapters">章节选择</button><button data-act="gallery">CG 与人物鉴赏</button><button data-act="config">设置</button>
     </nav>
-    <p id="loading">正在载入画面 <b>0 / 4</b>，第一次打开要多等几秒……</p>
+    <p id="loading">正在载入画面 <b>0 / 5</b>，第一次打开要多等几秒……</p>
     <small>本作登场角色均为成年人，故事与人物纯属虚构</small>
   </section>
   <section id="play" hidden>
@@ -42,8 +42,8 @@
   // 图片包比较大，每载入一个就更新进度；标题出来以后才载入的，到了就补上
   let packs = 0;
   document.addEventListener('load', e => {
-    if (!/\/(pack|near)2?\.js$/.test(e.target.src || '')) return;
-    const tip = document.querySelector('#loading b'); if (tip) tip.textContent = `${++packs} / 4`; if (window.Scenes) Scenes.preload();
+    if (!/\/assets\/(xu|xinghe|sumian|bg|cg|wear)\//.test(e.target.src || '')) return;
+    const tip = document.querySelector('#loading b'); if (tip) tip.textContent = `${++packs} / 5`; if (window.Scenes) Scenes.preload();
   }, true);
 </script>
 <script src="js/art.js"></script>
@@ -51,6 +51,7 @@
 <script src="assets/xinghe/pack.js"></script>
 <script src="assets/sumian/pack.js"></script>
 <script src="assets/bg/pack.js"></script>
+<script src="assets/cg/title.js"></script>
 <script src="assets/voice/env.js"></script>
 <script src="js/cg-art.js"></script>
 <script src="js/rig.js"></script>
@@ -62,11 +63,11 @@
 <script src="js/story-bookstore.js"></script>
 <script src="js/engine.js"></script>
 <script>
-  // 剧情 CG 开场用不到，等标题出来再载入，打开更快。voice/lab 是挑声线用的样音，挑完就删掉这一项。私服的图包（assets/wear）等按新脸重画好再加回来，没有它时立绘穿平常的衣服
+  // 剧情 CG 和换的衣服开场用不到，等标题出来再按剧情里出现的先后载入，打开更快。voice/lab 是挑声线用的样音，挑完就删掉这一项
   (function next(list) {
     const src = list.shift(); if (!src) return;
     const s = document.createElement('script'); s.src = src; s.onload = s.onerror = () => next(list); document.body.append(s);
-  })(['assets/voice/lab/env.js', 'assets/cg/pack.js', 'assets/cg/pack2.js', 'assets/cg/near.js', 'assets/cg/near2.js']);
+  })(['assets/voice/lab/env.js', 'assets/cg/pack.js', 'assets/wear/pack.js', 'assets/wear/pack2.js', 'assets/cg/pack2.js', 'assets/cg/near.js', 'assets/cg/near2.js', 'assets/wear/pack3.js']);
 </script>
 </body>
 </html>

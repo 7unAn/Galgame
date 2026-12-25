@@ -3,7 +3,7 @@
 两部原创简体中文视觉小说短篇，共用一个引擎：
 
 - **雨停之前**：打开 `index.html`
-- **夜航书店**：打开 `bookstore.html`。舞台是虚构的日本北国小城「冬灯市」。大四学生汐见朔也（22 岁）搬进旧书店楼上的下宿，和三位成年女性相遇：高中国语老师久世知遥（32 岁）、玩 cos 的服装设计大四生鸣海星禾（22 岁）、喫茶店女仆长黑濑木绵（26 岁）。265 句台词，4 个结局，10 组动态 CG；鉴赏里可以逐个看三位角色的 18 种表情
+- **夜航书店**：打开 `bookstore.html`。舞台是虚构的日本北国小城「冬灯市」。大四学生汐见朔也（22 岁）搬进旧书店楼上的下宿，和三位成年女性相遇：高中国语老师久世知遥（32 岁）、玩 cos 的服装设计大四生鸣海星禾（22 岁）、喫茶店女仆长黑濑木绵（26 岁）。310 句台词，4 个结局，16 组动态 CG，其中 6 组是镜头推近的近景；三位角色各有 19 种表情和一套便装，可以在鉴赏里逐个看
 
 ## 雨停之前
 
@@ -38,7 +38,7 @@
 | `@if lin>=4 标签` / `@jump 标签` | 条件跳转 / 跳转 |
 | `@title 主标题\|副标题` / `@fade` / `@ending lin` | 章节卡 / 淡出 / 结局 |
 
-表情：normal smile laugh serious shy sad surprise tease tender closed。《夜航书店》另有 pout（鼓脸）jito（半眯眼）dizzy（转圈眼）dot（豆豆眼）bliss（幸福）proud（得意）panic（慌张）teary（泪汪汪）。
+表情：normal smile laugh serious shy sad surprise tease tender closed。《夜航书店》另有 pout（鼓脸）jito（半眯眼）sulk（闹别扭）dizzy（转圈眼）dot（豆豆眼）bliss（幸福）proud（得意）panic（慌张）teary（泪汪汪）。
 
 改完后可运行 `node tests/check-story.js`，它会检查标签、素材名、走不到的段落和无法达成的结局。
 
@@ -65,7 +65,7 @@
 - `assets/cg/`：CG，命名为 `编号-差分号.png`，例如 `page-0.png`；闭眼和张嘴的版本加 `-closed`、`-talk`
 - `assets/voice/<角色>/`：逐句日语语音（mp3）。日语台词和语气写在剧本里（`中文 ‖ 日语 ‖ 语气`），运行 `node tools/voice-lines.js` 可导出全部台词和对应文件名，配好后运行 `python3 tools/voice-env.py`，口型就会跟着声音开合
 
-放好图片后运行 `python3 tools/pack-art.py` 打包，画里的人物就会转头、呼吸、眨眼、动嘴，头发、耳环和衣摆带物理摆动。立绘的动作参数在 `js/art.js` 的 `CHARS.*.art`，CG 的动作参数和灯光、飘雪、热气的位置在 `js/cg-art.js`。
+放好图片后运行 `python3 tools/pack-art.py` 打包（生成哪些文件、哪些开场就载入，写在这个脚本开头），画里的人物就会转头、呼吸、眨眼、动嘴，头发、耳环和衣摆带物理摆动。立绘的动作参数在 `js/art.js` 的 `CHARS.*.art`，CG 的动作参数和灯光、飘雪、热气的位置在 `js/cg-art.js`。
 
 ## 文件
 

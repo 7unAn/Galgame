@@ -83,7 +83,7 @@
   // 启动时建好全部图片，先解码常用的几张；其余由 warm 在用到之前解码，避免换表情时卡顿。后到的图片包载入后再调用一次，只补新图
   const decode = key => load(key) && images[key].decode().catch(() => console.warn(`图片 ${key} 无法载入`));
   function preload() {
-    const keys = []; for (const g in window.ART_PACK || {}) for (const n in window.ART_PACK[g]) { load(g + '/' + n); if (['normal', 'smile', 'closed', 'talk1', 'talk2', 'surprise', 'bookshop', 'street'].includes(n)) keys.push(g + '/' + n); }
+    const keys = []; for (const g in window.ART_PACK || {}) for (const n in window.ART_PACK[g]) { load(g + '/' + n); if (['normal', 'smile', 'closed', 'talk1', 'talk2', 'surprise', 'bookshop', 'street', 'title-0', 'title-0-closed'].includes(n)) keys.push(g + '/' + n); }
     return Promise.all(keys.map(decode));
   }
   function warm(keys) { for (const k of keys) decode(k); }
