@@ -715,7 +715,7 @@
   /** 剧情里某一刻的静止画面，给小图用，不影响正在演的动作。S 是剧情状态；图片还没载入时返回 false */
   async function freeze(c, S, signal) {
     if (signal?.aborted) return false;
-    const cast = S.cg ? [] : S.chars.map(ch => [ch, named(ch.id, ch.expr, S.wear[ch.id])]), keys = S.cg ? ['cg/' + S.cg.join('-') + (S.shut && pack('cg')[S.cg.join('-') + '-closed'] ? '-closed' : '')] : ['bg/' + S.bg, ...cast.map(([ch, n]) => ch.id + '/' + n)];
+    const cast = S.cg ? [] : S.chars.map(ch => [ch, named(ch.id, ch.expr, S.wear[ch.id])]), key = S.cg && S.cg.join('-'), lid = key && S.shut && pack('cg')[key + '-closed'] ? 'cg/' + key + '-closed' : null, keys = key ? ['cg/' + key, ...(lid ? [lid] : [])] : ['bg/' + S.bg, ...cast.map(([ch, n]) => ch.id + '/' + n)];
     if (!keys.every(load)) return false;
     // 只取消本次等待，保留剧情预载和其他面板共用的图片解码。
     let timer, stop;
@@ -728,7 +728,12 @@
       if (!await Promise.race([Promise.all(keys.map(decode)), cancelled])) return false;
     } finally { clearTimeout(timer); signal?.removeEventListener('abort', stop); }
     if (signal?.aborted || !keys.every(k => picture(...k.split('/')))) return false;
-    cover(c, picture(...keys[0].split('/')), 0, 1.015);
+    const at = cover(c, picture(...keys[0].split('/')), 0, 1.015);
+    if (lid) { // 在线版的闭眼图只有眼睛附近是清楚的，所以只贴眼睛那一小块
+      const R = (window.CG_ART || {})[key] || {}, k = at.w / 1672; c.save(); c.beginPath();
+      for (const r of R.cast || [R]) for (const [x, y, w, h, a] of r.eyes || []) { const X = at.x + x * k, Y = at.y + y * k; c.moveTo(X + Math.cos(a) * w * k, Y + Math.sin(a) * w * k); c.ellipse(X, Y, w * k, h * k, a, 0, Math.PI * 2); }
+      c.clip(); cover(c, picture(...lid.split('/')), 0, 1.015); c.restore();
+    }
     for (const [ch, n] of cast) { const im = picture(ch.id, n), A = Art.CHARS[ch.id].art, u = A.unit * 0.9, w = (A.rig.size || im.naturalWidth) * u; c.drawImage(im, ch.x - A.cx * u, 252 - A.eyeY * u, w, w * im.naturalHeight / im.naturalWidth); }
     return true;
   }

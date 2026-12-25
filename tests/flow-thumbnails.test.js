@@ -186,3 +186,14 @@ test('面板快速重开：旧任务后完成，不能覆盖新缓存', async ()
   act('close'); act('flow'); await flush();
   assert.equal(preview().copies[0], current); assert.equal(timers.size, 0);
 });
+
+test('真实 freeze：闭着眼的画面先画整张平常图，闭眼图只贴在两只眼睛里', async () => {
+  const { w } = setup(), steps = [];
+  w.CG_ART = { 'page-0': { eyes: [[800, 300, 40, 30, 0], [930, 260, 50, 30, 0]] } };
+  w.ART_PACK = { cg: { 'page-0': 'open', 'page-0-closed': 'shut' } };
+  w.Image = class { async decode() { this.complete = true; this.naturalWidth = 1672; this.naturalHeight = 941; } };
+  const c = { drawImage: im => steps.push(im.src), save: noop, restore: () => steps.push('restore'), beginPath: noop, moveTo: noop, ellipse: () => steps.push('eye'), clip: () => steps.push('clip') };
+  assert.equal(await w.Scenes.freeze(c, { cg: ['page', 0], shut: true }), true);
+  assert.deepEqual(steps, ['open', 'eye', 'eye', 'clip', 'shut', 'restore']);
+  steps.length = 0; assert.equal(await w.Scenes.freeze(c, { cg: ['page', 0] }), true); assert.deepEqual(steps, ['open']);
+});
