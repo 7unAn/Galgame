@@ -80,19 +80,28 @@
     show(a) { const old = S.chars.find(c => c.id === a[0]); react(old && old.expr, a[1]); },
     hide() { if (S.chars.length) transition(); },
     bgm(a) { Sound.play(a[0]); }, se(a) { if (!skipping()) Sound.se(a[0]); },
-    async fade() { const b = $('#black'); b.style.transition = 'opacity .8s'; b.style.opacity = 1; await sleep(1300); b.style.opacity = 0; },
-    async title(a, rest) { const [x, y] = rest.split('|'); $('#card b').textContent = x; $('#card span').textContent = y || ''; $('#card').classList.add('on'); await sleep(2300); $('#card').classList.remove('on'); await sleep(400); },
+    async fade() { hush(); const b = $('#black'); b.style.transition = 'opacity .8s'; b.style.opacity = 1; await sleep(1300); b.style.opacity = 0; },
+    async title(a, rest) { hush(); const [x, y] = rest.split('|'); $('#card b').textContent = x; $('#card span').textContent = y || ''; $('#card').classList.add('on'); await sleep(2300); $('#card').classList.remove('on'); await sleep(400); },
     async ending(a) {
-      const e = ENDINGS[a[0]]; prog.end[a[0]] = 1; saveProg(); store.del('auto'); skip = auto = false; bar();
+      hush(); const e = ENDINGS[a[0]]; prog.end[a[0]] = 1; saveProg(); store.del('auto'); skip = auto = false; bar();
       $('#card b').textContent = `「${e.name}」`; $('#card span').textContent = `${e.who} · 结局 ${Object.keys(prog.end).length} / ${Object.keys(ENDINGS).length}`; $('#card').classList.add('on');
       await new Promise(r => setTimeout(r, 4200)); $('#card').classList.remove('on'); return 'stop';
     },
   };
+  const hush = () => { $('#play').classList.add('acting'); $('#name').textContent = $('#text').textContent = ''; $('#mark').className = ''; }; // 黑幕、章节卡和结局时收起对话框
+  // 后载入的图片包还没到时，先等这一段要用的；等太久就不等了，用拼出来的画面接着演
+  const lacks = o => (!window.Later ? null : o.op === 'cg' && o.args[0] !== 'off' ? Later.miss('cg', `${o.args[0]}-${o.args[1] || 0}`) : o.op === 'wear' && o.args[1] !== 'default' ? Later.miss(o.args[0], o.args[1] + '-normal') : null);
+  const loading = on => { const tip = $('#wait'); if (tip) tip.hidden = !on; }; // 《雨停之前》的页面没有这条提示
+  async function wait(files, token) { hush(); loading(true); await Promise.all(files.map(Later.need)); if (token === runId) loading(false); }
   async function run() {
-    const token = ++runId; busy = true; line = null; waiting = null; $('#choices').replaceChildren(); $('#mark').className = '';
+    const token = ++runId; busy = true; line = null; waiting = null; $('#choices').replaceChildren(); $('#mark').className = ''; loading(false); if (window.Roam) Roam.close();
+    const late = window.Later ? [...(S.cg ? [Later.miss('cg', S.cg.join('-'))] : []), ...Object.entries(S.wear || {}).map(([id, w]) => w && Later.miss(id, w + '-normal'))].filter(Boolean) : []; if (late.length) { await wait(late, token); if (token !== runId) return; }
     while (token === runId) {
       const o = ops[S.pc]; if (!o) return toTitle();
       const part = CHAPTERS.find(c => labels[c[0]] === S.pc); if (part && !prog.ch[part[0]]) { prog.ch[part[0]] = 1; saveProg(); }
+      const miss = lacks(o); if (miss) { await wait([miss], token); if (token !== runId) return; }
+      // 自由线：地图、地点、小游戏由 js/roam.js 接管，玩家做完以后再接着演
+      if (window.Roam && Roam.takes(o)) { waiting = o; busy = false; skip = false; bar(); $('#play').classList.remove('acting'); store.set('auto', snapshot()); Roam.open(o, S, (r, note) => { if (waiting !== o) return; Sound.se('click'); if (note) log.push(['', note, 1, -1]); if (r.at || r.to === 'free_hub') transition(); Roam.settle(book, S, o, r); run(); }); return; }
       if (o.op === 'say') { say(o); busy = false; return; }
       if (o.op === 'choice') { choose(o); busy = false; return; }
       S.pc++; const acting = EFFECTS[o.op] && EFFECTS[o.op](o.args, o.rest); Script.apply(book, S, o);
@@ -120,6 +129,7 @@
   const REACT = { surprise: 'pop', dot: 'pop', panic: 'flurry', pout: 'huff', sulk: 'huff', jito: 'drip', dizzy: 'dizzy', proud: 'twinkle', bliss: 'twinkle' };
   function react(from, to) { if (from !== to && REACT[to] && !skipping()) Sound.se(REACT[to]); }
   function say(o) {
+    $('#play').classList.remove('acting');
     ahead();
     const v = voiceOf(o.who, o.text); if (v && !skipping()) Sound.Voice.play(v); else Sound.Voice.stop();
     const id = byName[o.who], ch = S.chars.find(c => c.id === id); if (ch && o.expr) react(ch.expr, o.expr); Script.apply(book, S, o);
@@ -128,13 +138,14 @@
   }
   function finish() { line.shown = line.full.length; $('#text').textContent = line.full; $('#mark').className = 'on'; if (!prog.read[line.h]) { prog.read[line.h] = 1; saveProg(); } autoAt = conf.auto + line.full.length * 55; }
   function choose(o) {
+    $('#play').classList.remove('acting');
     const lastLog = log[log.length - 1]; if (lastLog) { $('#name').textContent = lastLog[2] ? '' : lastLog[0]; $('#text').textContent = lastLog[1]; }
     waiting = o; skip = false; bar(); store.set('auto', snapshot());
     $('#choices').replaceChildren(...o.list.map(c => { const b = document.createElement('button'); b.textContent = c.text; b.onclick = e => { e.stopPropagation(); if (waiting !== o) return; Sound.se('click'); log.push(['', c.text, 1, S.pc]); Script.take(book, S, c); run(); }; return b; }));
   }
   function advance() {
+    if (mode === 'play' && $('#play').classList.contains('clean')) return $('#play').classList.remove('clean'); // 先恢复界面，有选项时也一样
     if (busy || waiting || !line || mode !== 'play') return;
-    if ($('#play').classList.contains('clean')) return $('#play').classList.remove('clean');
     if (line.shown < line.full.length) finish(); else { S.pc++; run(); }
   }
   let skipAcc = 0;
@@ -147,24 +158,36 @@
   }
 
   // ---------- 流程 ----------
-  function enter() { mode = 'play'; viewer = null; $('#title').hidden = true; $('#viewer').hidden = true; $('#play').hidden = false; $('#play').classList.remove('clean'); closePanel(); $('#card').classList.remove('on'); $('#black').style.opacity = 0; }
+  function enter() { mode = 'play'; viewer = null; $('#title').hidden = true; $('#viewer').hidden = true; $('#play').hidden = false; $('#play').classList.remove('clean', 'acting'); $('#name').textContent = $('#text').textContent = ''; closePanel(); $('#card').classList.remove('on'); $('#black').style.opacity = 0; }
   // 换到另一处画面接着演：镜头和走近的立绘直接到位
   function land(state, lines) { S = state; log = lines; auto = skip = false; bar(); enter(); cgT = 99; lens.snap = !!S.shot; for (const ch of S.chars) { ch.a = 1; ch.n = S.near === ch.id ? 1 : 0; } Sound.play(S.bgm); run(); }
   // 从第 pc 条开始读。接下来马上会换画面或音乐时，先不放前一段的
   function begin(pc, trail, lines = []) {
     const s = Script.trace(book, pc, trail), soon = ops.slice(pc, ops.findIndex((o, i) => i >= pc && o.op === 'say')).map(o => o.op);
-    if (soon.includes('bg') || soon.includes('cg')) Object.assign(s, { bg: 'black', cg: null, shot: null, near: null, chars: [] }); if (soon.includes('bgm')) s.bgm = null;
+    if (soon.includes('bg') || soon.includes('cg')) Object.assign(s, { bg: 'black', cg: null, shot: null, near: null, chars: s.vars.at ? s.chars : [] }); /* 自由线里她已经站在那个地点了 */ if (soon.includes('bgm')) s.bgm = null;
     land(s, lines); cgT = 0;
   }
-  function start(label) { back = null; begin(labels[label]); }
+  // 从标题重新开始或跳到某一段时，「继续游戏」会被新的进度盖掉，先把原来的留一份，读档里可以找回来
+  function stash() { const d = S ? null : store.get('auto', null); if (tuck(d)) toast('原来的进度留在「读取存档」的第一格'); }
+  // 最多留 6 份，新的在前。同一次阅读里更早的一份并进新的；满了就去掉读得最少的，免得随手点几下把读了很久的挤掉
+  const kept = () => [].concat(store.get('kept', null) || []);
+  function tuck(d) {
+    if (!d || !d.log || d.log.length <= 3) return false;
+    const list = kept().filter(x => !(x.log.length <= d.log.length && x.log.every((e, i) => e[1] === d.log[i][1])));
+    if (list.length > 5) { const n = Math.min(...list.map(x => x.log.length)); list.splice(list.map(x => x.log.length).lastIndexOf(n), 1); }
+    return store.set('kept', [d, ...list]);
+  }
+  function start(label) { stash(); back = null; begin(labels[label]); }
   // 跳回回顾里的第 i 句，或者重新做那次选择。画面按剧本推演到当时；跳之前的进度留一份，可以再回来
   function rewind(i) { const s = Script.trace(book, log[i][3], S.trail); if (!s) return; back = snapshot(); transition(); land(s, log.slice(0, i)); toast(UNDO); }
   const UNDO = '已跳回，在回顾的最下面可以回到刚才的进度';
   // 剧本改过以后，旧存档里的行号会对不上，改按台词原文找回最近的位置；找不到时返回 -1
   function locate(d) {
     if (d.edition === EDITION) return d.S.pc;
-    const last = d.log[d.log.length - 1], text = d.text || (last && last[1]), spots = ops.map((o, i) => i).filter(i => ops[i].op === 'say' && ops[i].text === text);
-    return spots.length ? spots.reduce((a, b) => (Math.abs(b - d.S.pc) < Math.abs(a - d.S.pc) ? b : a)) : -1;
+    // 正好停在改过的那一句上时，往前找最近的、没有改过的一句
+    const past = d.log.filter(e => !e[2]).map(e => e[1]).slice(-12).reverse(); if (d.text && past[0] !== d.text) past.unshift(d.text);
+    for (const text of past) { const spots = ops.map((o, i) => i).filter(i => ops[i].op === 'say' && ops[i].text === text); if (spots.length) return spots.reduce((a, b) => (Math.abs(b - d.S.pc) < Math.abs(a - d.S.pc) ? b : a)); }
+    return -1;
   }
   // 回顾里每一句在剧本里的位置：旧存档没有记，剧本改过的会对不上，都按原文从后往前重新找
   function align(lines, pc) {
@@ -174,10 +197,10 @@
   }
   function restore(d) {
     if (!d) return; const pc = locate(d); if (pc < 0) return toast('剧本更新过，这个存档对不上了，请从标题画面选一段继续');
-    const { S: s, log: lines } = JSON.parse(JSON.stringify(d)); s.pc = pc; align(lines, pc); if (!s.trail) s.trail = lines.filter(e => e[2] && e[3] >= 0).map(e => ops[e[3]].list.find(c => c.text === e[1]).to);
+    const { S: s, log: lines } = JSON.parse(JSON.stringify(d)); s.pc = pc; if (d.edition !== EDITION && ops[pc].op === 'say') while (lines.length > 1 && lines[lines.length - 1][1] !== ops[pc].text) lines.pop(); align(lines, pc); if (!s.trail) s.trail = lines.filter(e => e[2] && e[3] >= 0).map(e => ops[e[3]].list.find(c => c.text === e[1]).to);
     if (ops[pc] && ops[pc].op === 'say') lines.pop(); back = null; fadeT = 1; land(s, lines);
   }
-  function toTitle() { Sound.Voice.stop(); runId++; busy = false; line = null; waiting = null; S = null; auto = skip = false; bar(); mode = 'title'; $('#play').hidden = true; $('#title').hidden = false; closePanel(); Sound.play(GAME.titleBgm); refreshTitle(); }
+  function toTitle() { Sound.Voice.stop(); runId++; busy = false; line = null; waiting = null; S = null; auto = skip = false; bar(); mode = 'title'; $('#play').hidden = true; loading(false); $('#card').classList.remove('on'); $('#black').style.opacity = 0; if (window.Roam) Roam.close(); $('#title').hidden = false; closePanel(); Sound.play(GAME.titleBgm); refreshTitle(); }
   function refreshTitle() { $('#title [data-act=continue]').disabled = !store.get('auto', null); }
   function bar() { $('#bar [data-act=auto]').classList.toggle('on', auto); $('#bar [data-act=skip]').classList.toggle('on', skip); }
   let toastTimer; function toast(s) { const t = $('#toast'); t.textContent = s; t.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('on'), 1700); }
@@ -190,14 +213,15 @@
   let armed = null; // 覆盖与删除都需要再点一次确认
   function confirmTwice(key, msg, fn) { if (armed === key) { armed = null; fn(); } else { armed = key; toast(msg); setTimeout(() => { if (armed === key) armed = null; }, 2500); } }
   function slots(saving) {
-    const g = el('div', 'grid');
-    for (let i = 0; i < 13; i++) {
-      const key = i ? 'slot' + i : 'quick', d = store.get(key, null), box = el('div', 'slot'), name = i ? `存档 ${i}` : '快速存档';
-      const b = tile(d ? `${name} · ${d.S.title}` : `${name} · 空`, d ? `${new Date(d.time).toLocaleString('zh-CN')}\n${d.text.slice(0, 34)}` : '', () => {
+    const g = el('div', 'grid'), line = d => (d.text || (d.log && d.log.length ? d.log[d.log.length - 1][1] : '')).slice(0, 34); // 停在选项或地图上时没有台词，用最近的一句
+    const old = saving ? [] : kept();
+    for (let i = -old.length; i < 13; i++) {
+      const k = i + old.length, key = i < 0 ? 'kept' + k : i ? 'slot' + i : 'quick', d = i < 0 ? old[k] : store.get(key, null), box = el('div', 'slot'), name = i < 0 ? (k ? `更早的进度 ${k}` : '上一次的进度') : i ? `存档 ${i}` : '快速存档';
+      const b = tile(d ? `${name} · ${d.S.title}` : `${name} · 空`, d ? `${new Date(d.time).toLocaleString('zh-CN')}\n${line(d)}` : '', () => {
         if (!saving) return restore(d); const put = () => { toast(store.set(key, snapshot()) ? '已存档' : '存档失败：浏览器禁止了本地存储'); slots(true); };
         d ? confirmTwice(key, '再点一次以覆盖', put) : put();
       }, !saving && !d);
-      box.append(b); if (d) { const x = el('button', 'del', '删除'); x.onclick = () => confirmTwice('del' + key, '再点一次以删除', () => { store.del(key); slots(saving); }); box.append(x); } g.append(box);
+      box.append(b); if (d) { const x = el('button', 'del', '删除'); x.onclick = () => confirmTwice('del' + key, '再点一次以删除', () => { if (i < 0) store.set('kept', old.filter((_, j) => j !== k)); else store.del(key); slots(saving); }); box.append(x); } g.append(box);
     }
     panel(saving ? '存档' : '读档', g);
   }
@@ -246,7 +270,7 @@
   function chapters() { const g = el('div', 'grid'); for (const [id, name] of CHAPTERS) { const ok = prog.ch[id]; g.append(tile(ok ? name : '未到达', '', () => start(id), !ok)); } const head = el('p', 'keys', '从哪里开始读'); if (CHAPTERS.some(([id]) => !prog.ch[id])) head.append(opener(chapters, () => { for (const [id] of CHAPTERS) prog.ch[id] = 1; })); panel('章节选择', head, g); }
   // ---------- 流程图 ----------
   // 每条线从 GAME.routes 里写的标签开始，到下一条线之前结束；每一格从剧本里的 @node 开始，到下一格之前结束
-  const ROUTES = (GAME.routes || []).map(([name, label, id], i, all) => ({ name, id, from: labels[label], to: all[i + 1] ? labels[all[i + 1][1]] : ops.length }));
+  const ROUTES = (GAME.routes || []).map(([name, label, id, free], i, all) => ({ name, id, free, from: labels[label], to: all[i + 1] ? labels[all[i + 1][1]] : ops.length }));
   const routeAt = pc => ROUTES.find(r => pc >= r.from && pc < r.to), nodeAt = pc => NODES.filter(n => n.pc <= pc).pop();
   const NODES = nodes.map((n, i) => {
     const route = routeAt(n.pc), to = Math.min(route.to, nodes[i + 1] ? nodes[i + 1].pc : ops.length), mine = ops.slice(n.pc, to), end = mine.find(o => o.op === 'ending');
@@ -257,7 +281,7 @@
   // 一段剧情的代表画面：有 CG 就用第一张 CG，没有就用立绘出场的那一刻
   function sight(n) {
     const s = Script.trace(book, n.pc), mine = ops.slice(n.pc, n.to), cg = mine.some(o => o.op === 'cg' && o.args[0] !== 'off');
-    for (const o of mine) { Script.apply(book, s, o); if (o.op === 'say' && (cg ? s.cg : s.chars.some(ch => !n.route.id || ch.id === n.route.id))) break; } return s;
+    for (const o of mine) { Script.apply(book, s, o); if (o.op === 'say' && (cg ? s.cg : (n.route.free && !mine.some(x => x.op === 'show')) || s.chars.some(ch => !n.route.id || ch.id === n.route.id))) break; } return s;
   }
   async function thumb(n) {
     if (!thumbs[n.pc]) { const cv = el('canvas'), c = cv.getContext('2d'); cv.width = 640; cv.height = 360; c.scale(0.5, 0.5); if (!(await Scenes.freeze(c, sight(n)))) return null; thumbs[n.pc] = cv; }
@@ -267,11 +291,13 @@
   const copy = (cv, from) => { const c = cv.getContext('2d'); c.imageSmoothingQuality = 'high'; if (from) c.drawImage(from, 0, 0, cv.width, cv.height); };
   // 从某一段的开头读。这一次读过的就按读过的路线回去，没读过的从这条线的选项推演过来
   function visit(n, route) {
-    const i = S ? log.findIndex(e => e[3] === n.say) : -1, keep = S && snapshot(), trail = i < 0 ? Object.keys(labels).filter(l => routeAt(labels[l]) === route) : S.trail;
-    if (S) transition(); begin(n.pc, trail, i < 0 ? [] : log.slice(0, i)); back = keep; if (back) toast(UNDO);
+    const i = S ? log.findIndex(e => e[3] === n.say) : -1, keep = S && snapshot(), trail = i < 0 ? Object.keys(labels).filter(l => routeAt(labels[l]) === route && (!route.free || met(nodeAt(labels[l])))) : S.trail;
+    if (S) { tuck(keep); transition(); } else stash(); begin(n.pc, trail, i < 0 ? [] : log.slice(0, i)); back = keep; if (back) toast(UNDO);
   }
+  // 自由线的地图和闲聊不属于哪一段，算在最后读过的那一段里
+  function current(pc, trail) { const n = nodeAt(pc); return !n || !n.route.free ? n : trail.map(l => NODES.find(x => x.pc === labels[l])).filter(Boolean).pop() || n; }
   function flow() {
-    const save = S ? { S } : store.get('auto', null), here = !save ? -1 : S ? S.pc : locate(save), now = here < 0 ? null : nodeAt(here), trail = (save && save.S.trail) || [];
+    const save = S ? { S } : store.get('auto', null), here = !save ? -1 : S ? S.pc : locate(save), trail = (save && save.S.trail) || [], now = here < 0 ? null : current(here, trail);
     // 这一次走过的路：现在这条线读到这里为止，前面的线读到离开它的那个选择为止
     const walked = n => !!now && (n.route === now.route ? n.pc <= here : n.pc <= n.route.ask && now.pc > n.pc && (n.route === ROUTES[0] || trail.some(l => routeAt(labels[l]) === n.route)));
     const box = el('div', 'flow'), about = el('div', 'about'), tree = el('div', 'tree'), queue = [];
@@ -297,9 +323,18 @@
       for (const n of of(r)) { d.append(card(n)); if (n.ask) for (const c of n.ask.list) { const far = nodeAt(labels[c.to]); if (far.route !== r) d.append(card(far, r, 'side')); } }
       const got = prog.end[end.endId]; d.append(el('div', got ? 'node end got' : 'node end', got || prog.flow ? `结局「${end.end.name}」` : '结局')); return d;
     }));
+    // 自由线不分先后：大家一起的几段放在上面，三个人各一列。版式写在 GAME.routes 的第四项里
+    const extra = ROUTES.filter(r => r.free).flatMap(r => {
+      const put = label => {
+        const n = NODES.find(x => x.pc === labels[label]), b = card(n, r), got = n.end && prog.end[n.endId]; b.classList.toggle('walked', !!now && now.route === r && trail.includes(label)); b.classList.toggle('now', n === now);
+        return n.end ? [b, el('div', got ? 'node end got' : 'node end', got || prog.flow ? `结局「${n.end.name}」` : '结局')] : [b];
+      };
+      const head = el('h4', 'freehead', r.name), all = el('div', 'lanes free'), each = el('div', 'lanes free'); head.append(el('small', '', '自由行动，先后由你决定')); all.append(...r.free.all.flatMap(put));
+      each.append(...r.free.each.map(([name, id, list]) => { const d = el('div', 'lane'); d.style.setProperty('--c', (GAME.colors || {})[id] || ''); d.append(el('h4', '', name), ...list.flatMap(put)); return d; })); return [head, all, each];
+    });
     // 从共通线的最后一格分出去的线，走过的那条最后画，盖在上面
     const gone = r => of(r).some(walked); fork.setAttribute('viewBox', '0 0 856 26'); fork.innerHTML = lanes.map((r, i) => [gone(r), i]).sort((a, b) => a[0] - b[0]).map(([on, i]) => `<path${on ? ' class="walked"' : ''} d="M${(of(trunk).length - 1) * 292 + 36} 0V13H${i * 292 + 36}V26"/>`).join('');
-    tree.append(stem, fork, forks); box.append(tree, about); panel('流程', box); $('#panel').classList.add('wide');
+    tree.append(stem, fork, forks, ...extra); box.append(tree, about); panel('流程', box); $('#panel').classList.add('wide'); if (now && now.route.free) $('#body').scrollTop = extra[0].offsetTop - tree.offsetTop;
     const st = el('small'), b = el('b', '', now ? now.route.name : ''); if (now) { b.style.color = (GAME.colors || {})[now.route.id] || ''; st.append(S ? '现在在 ' : '上次读到 ', b, `　${now.name}`); } else st.textContent = '还没开始读'; $('#panel h2').append(st);
     (tree.querySelector('.now') || tree.querySelector('.node')).click();
   }
@@ -308,7 +343,7 @@
     const pct = v => Math.round(v * 100) + '%', r = el('label', 'row'), i = el('input'); i.type = 'checkbox'; i.checked = conf.skipAll; i.onchange = () => { conf.skipAll = i.checked; store.set('conf', conf); }; r.append(el('span', '', '快进未读内容'), i);
     const hd = el('label', 'row'), hi = el('input'); hi.type = 'checkbox'; hi.checked = conf.hd !== false; hi.onchange = () => { conf.hd = hi.checked; cap = 2.5; store.set('conf', conf); fit(); }; hd.append(el('span', '', '高清画面'), hi);
     const f = el('button', 'tile'); f.style.minHeight = 0; f.append(el('div', '', '切换全屏')); f.onclick = () => { if (document.fullscreenElement) document.exitFullscreen(); else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => toast('浏览器不允许全屏')); };
-    panel('设置', range('文字速度', 'text', 15, 120, 5, v => v + ' 字/秒'), range('自动播放间隔', 'auto', 500, 4000, 100, v => (v / 1000).toFixed(1) + ' 秒'), range('音乐音量', 'bgm', 0, 1, 0.05, pct), range('音效音量', 'se', 0, 1, 0.05, pct), ...(GAME.voiceBase ? [range('语音音量', 'voice', 0, 1, 0.05, pct)] : []), r, hd, f,
+    panel('设置', range('文字速度', 'text', 15, 120, 5, v => v + ' 字/秒'), range('自动播放间隔', 'auto', 500, 4000, 100, v => (v / 1000).toFixed(1) + ' 秒'), range('音乐音量', 'bgm', 0, 1, 0.05, pct), range('音效音量', 'se', 0, 1, 0.05, pct), ...(GAME.voiceBase && ops.some(o => o.ja && voiceOf(o.who, o.text)) ? [range('语音音量', 'voice', 0, 1, 0.05, pct)] : []), r, hd, f,
       el('p', 'keys', `空格 / 回车 / 点击：继续　Ctrl：按住快进　A：自动　H / 右键：隐藏界面　L：回顾　${NODES.length ? 'F：流程　' : ''}Esc：返回`));
   }
   function showLog() {
@@ -323,7 +358,7 @@
   }
 
   const ACT = {
-    new: () => start('start'), continue: () => restore(store.get('auto', null)), load: () => slots(false), save: () => { if (busy) return toast('演出结束后再存档'); slots(true); }, chapters, flow, gallery, config, close: closePanel, log: showLog,
+    new: () => start('start'), roam: () => start('free_start'), continue: () => restore(store.get('auto', null)), load: () => slots(false), save: () => { if (busy) return toast('演出结束后再存档'); slots(true); }, chapters, flow, gallery, config, close: closePanel, log: showLog,
     qsave() { if (busy) return toast('演出结束后再存档'); toast(store.set('quick', snapshot()) ? '已快速存档' : '存档失败：浏览器禁止了本地存储'); },
     qload() { const d = store.get('quick', null); d ? restore(d) : toast('还没有快速存档'); },
     auto() { auto = !auto; skip = false; bar(); }, skip() { skip = !skip; auto = false; bar(); }, turn() { conf.turned = !conf.turned; store.set('conf', conf); fit(); }, hide() { $('#play').classList.add('clean'); }, title() { confirmTwice('title', '再点一次返回标题（进度已自动保存）', toTitle); },
@@ -345,15 +380,15 @@
     if (e.key === 'Control') ctrl = true; if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
     if (e.key === 'Escape') { if (!$('#panel').hidden) closePanel(); else if (viewer) ACT.vback(); return; }
     if (mode !== 'play' || !$('#panel').hidden || e.target.closest('button, input')) return;
-    if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); Sound.init(); advance(); } else if (e.key === 'a') ACT.auto(); else if (e.key === 'h') $('#play').classList.toggle('clean'); else if (e.key === 'l') showLog(); else if (e.key === 'f' && NODES.length) flow();
+    const k = e.key.toLowerCase(); if (k === ' ' || k === 'enter') { e.preventDefault(); Sound.init(); advance(); } else if (k === 'a') ACT.auto(); else if (k === 'h') $('#play').classList.toggle('clean'); else if (k === 'l') showLog(); else if (k === 'f' && NODES.length) flow();
   });
   window.addEventListener('keyup', e => { if (e.key === 'Control') ctrl = false; }); window.addEventListener('blur', () => { ctrl = false; });
   // 竖着拿手机时可以把整个画面转 90 度；画面显示得小的时候，文字放大一些
   function fit() {
     const { clientWidth: w, clientHeight: h } = document.documentElement, upright = w < 760 && h > w; turned = !!conf.turned && upright; scale = turned ? Math.min(h / W, w / H) : Math.min(w / W, h / H);
-    quality(conf.hd === false ? 1 : scale * (window.devicePixelRatio || 1)); $('#stage').style.transform = `${turned ? 'rotate(90deg) ' : ''}scale(${scale}) translate(-50%, -50%)`; document.body.classList.toggle('upright', upright); document.body.classList.toggle('small', scale < 0.62);
+    quality(conf.hd === false ? 1 : scale * (window.devicePixelRatio || 1)); $('#stage').style.transform = `${turned ? 'rotate(90deg) ' : ''}scale(${scale}) translate(-50%, -50%)`; document.body.classList.toggle('upright', upright); document.body.classList.toggle('turned', turned); document.body.classList.toggle('small', scale < 0.62);
   }
   window.addEventListener('resize', fit); fit();
   Sound.setVol({ bgm: conf.bgm, se: conf.se, voice: conf.voice }); Sound.play(GAME.titleBgm); refreshTitle(); if (CustomCG.errors.length) toast(CustomCG.errors[0]);
-  Scenes.preload().then(() => { const tip = $('#loading'); if (tip) tip.remove(); requestAnimationFrame(paint); });
+  Scenes.preload().then(() => { const tip = $('#loading'); if (tip) tip.remove(); for (const b of $('#title').querySelectorAll('button')) b.disabled = false; refreshTitle(); requestAnimationFrame(paint); });
 })();
