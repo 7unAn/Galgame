@@ -23,11 +23,12 @@
   function quality(q) { q = Math.max(1, Math.min(cap, q)); if (Math.abs(q - Q) < 0.04) return; Q = q; for (const cv of [screen, prev]) { cv.width = Math.round(W * Q); cv.height = Math.round(H * Q); } fadeT = 1; Scenes.setQuality(Q); }
   let now = 0, last = 0, bgT = 0, cgT = 0, fadeT = 1, viewer = null;
   // 推镜头：弹簧跟着目标走，起步和停下都柔和，大约 d 秒到位。scene 是 { cg: [编号, 差分], shot, t }
-  const lens = { p: null, v: null, d: 5, id: '', beat: 0, snap: false }; // snap：下一帧直接到位
+  const lens = { p: null, v: null, d: 5, id: '', beat: 0, snap: false, cut: false }; // snap：下一帧直接到位；cut：换成了另一个构图，从新画面里稍远的地方开始推
   function aim(dt, scene) {
     const [id, vi] = scene.cg, s = scene.shot, base = Scenes.baseLens(id, scene.t); if (lens.id !== id) { lens.id = id; lens.p = null; }
     if (!s && !lens.p) return undefined;
     const goal = (s && Scenes.focus(id, vi, s.at, s.z)) || base; if (!lens.p) { lens.p = base.slice(); lens.v = base.map(() => 0); lens.beat = 0; }
+    if (lens.cut && s) { lens.p = Scenes.focus(id, vi, s.at, 1 + (s.z - 1) * 0.8) || goal.slice(); lens.v.fill(0); } lens.cut = false;
     if (skipping() || lens.snap) { lens.p = goal.slice(); lens.v.fill(0); lens.snap = false; }
     const w = 4.7 / lens.d, n = Math.max(1, Math.ceil(dt * 60)), h = dt / n; for (let k = 0; k < n; k++) for (let i = 0; i < 5; i++) { lens.v[i] += (w * w * (goal[i] - lens.p[i]) - 2 * w * lens.v[i]) * h; lens.p[i] += lens.v[i] * h; }
     if (!s && Math.abs(lens.p[2] - base[2]) < 0.003 && Math.abs(lens.p[0] - base[0]) < 0.6) { lens.p = null; return undefined; }
@@ -51,9 +52,9 @@
       GAME.title(ctx, now);
     } else if (S) {
       const speaking = line && (line.shown < line.full.length || Sound.Voice.busy()) ? byName[line.who] : null; bgT += dt; cgT += dt;
-      if (S.cg) Scenes.drawCG(ctx, S.cg[0], S.cg[1], now, cgT, speaking || null, aim(dt, { cg: S.cg, shot: S.shot, t: cgT }));
+      if (S.cg) Scenes.drawCG(ctx, S.cg[0], S.cg[1], now, cgT, speaking || null, aim(dt, { cg: S.cg, shot: S.shot, t: cgT }), S.shut);
       else {
-        Scenes.drawBG(ctx, S.bg, now); let close = 0; for (const ch of S.chars) { ch.n = (ch.n || 0) + ((S.near === ch.id ? 1 : 0) - (ch.n || 0)) * (1 - Math.exp(-dt * (skipping() ? 40 : 2.6))); close = Math.max(close, ch.n); } Scenes.drawNear(ctx, S.bg, close, now);
+        Scenes.drawBG(ctx, S.bg, now, S.snow); let close = 0; for (const ch of S.chars) { ch.n = (ch.n || 0) + ((S.near === ch.id ? 1 : 0) - (ch.n || 0)) * (1 - Math.exp(-dt * (skipping() ? 40 : 2.6))); close = Math.max(close, ch.n); } Scenes.drawNear(ctx, S.bg, close, now);
         // 说话的人画在最前面，其他人稍微压暗；换位置时滑过去
         for (const ch of [...S.chars].sort((a, b) => (a.id === speaking) - (b.id === speaking))) {
           ch.a = Math.min(1, (ch.a || 0) + dt * 3.5); ch.at = ch.at === undefined ? ch.x : ch.at + (ch.x - ch.at) * (1 - Math.exp(-dt * 7)); const quiet = S.chars.length > 1 && speaking && S.chars.some(o => o.id === speaking) && speaking !== ch.id ? 1 : 0; ch.dim = (ch.dim || 0) + (quiet - (ch.dim || 0)) * (1 - Math.exp(-dt * 8));
@@ -74,8 +75,9 @@
     bg(a) { if (S.bg !== a[0] || S.cg) transition(); },
     cg([id, v = 0]) {
       const same = S.cg && S.cg[0] === id; if (id === 'off' || !same || !Scenes.twin(id, S.cg[1], v)) transition();
-      if (id === 'off') return; if (!same) cgT = 0; (prog.cg[id] = prog.cg[id] || {})[v] = 1; saveProg();
+      if (id === 'off') return; if (!same) cgT = 0; else if (!Scenes.twin(id, S.cg[1], v)) lens.cut = true; (prog.cg[id] = prog.cg[id] || {})[v] = 1; saveProg();
     },
+    snow() { transition(); },
     cam(a) { lens.snap = false; lens.d = Number((a[0] === 'off' ? a[1] : a[2]) || 4); },
     show(a) { const old = S.chars.find(c => c.id === a[0]); react(old && old.expr, a[1]); },
     hide() { if (S.chars.length) transition(); },

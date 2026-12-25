@@ -7,7 +7,7 @@ for (const story of ['js/story.js', 'js/story-bookstore.js']) {
   const w = { document: { createElement: canvas }, console }; w.window = w; vm.createContext(w);
   for (const f of ['js/art.js', 'js/scenes.js', 'js/audio.js', 'js/script.js', story]) vm.runInContext(read(f), w, { filename: f });
   const book = w.Script.parse(w.GAME.story), { ops, labels, nodes, errors } = book, bad = [...errors], need = (ok, o, msg) => { if (!ok) bad.push(`第 ${o.line} 行：${msg}`); };
-  const names = [...w.GAME.chars.map(c => w.Art.CHARS[c].name), ...w.GAME.voices], known = ['bg', 'cg', 'cam', 'near', 'show', 'wear', 'hide', 'bgm', 'se', 'jump', 'if', 'fade', 'title', 'ending'];
+  const names = [...w.GAME.chars.map(c => w.Art.CHARS[c].name), ...w.GAME.voices], known = ['bg', 'cg', 'cam', 'eyes', 'snow', 'near', 'show', 'wear', 'hide', 'bgm', 'se', 'jump', 'if', 'fade', 'title', 'ending'];
   for (const o of ops) {
     if (o.op === 'say') { if (o.expr) need(w.Art.EXPR[o.expr] && names.includes(o.who), o, `表情 ${o.expr} 或角色 ${o.who} 不存在`); else need(!o.who || o.who === '我' || names.includes(o.who), o, `未知说话人 ${o.who}`); }
     else if (o.op === 'choice') o.list.forEach(c => need(c.to in labels, o, `标签 ${c.to} 不存在`));
@@ -16,6 +16,8 @@ for (const story of ['js/story.js', 'js/story-bookstore.js']) {
       if (o.op === 'bg') need(w.Scenes.BG[a], o, `背景 ${a} 不存在`);
       if (o.op === 'cg' && a !== 'off') need(w.GAME.cgs.includes(a) && w.Scenes.CG[a] && w.Scenes.CG[a].variants[b || 0], o, `CG ${a} ${b} 不存在`);
       if (o.op === 'cam') need(a === 'off' || (/^(face|eyes|mouth|hands)(:\w+)?$/.test(a) && Number(b) >= 1 && Number(b) <= 3 && Number(o.args[2]) > 0), o, '镜头写法应为 @cam face 1.8 6 beat 或 @cam off 3');
+      if (o.op === 'eyes') need(a === 'shut' || a === 'open', o, '写法应为 @eyes shut 或 @eyes open');
+      if (o.op === 'snow') need(a === 'on' || a === 'off', o, '写法应为 @snow on 或 @snow off');
       if (o.op === 'near') need(a === 'off' || w.Art.CHARS[a], o, `立绘 ${a} 不存在`);
       if (o.op === 'show') need(w.Art.CHARS[a] && w.Art.EXPR[b], o, `立绘 ${a} ${b} 不存在`);
       if (o.op === 'wear') need(w.Art.CHARS[a] && (b === 'default' || w.Art.OUTFIT[b]), o, `服装 ${a} ${b} 不存在`);
