@@ -68,6 +68,19 @@
 
 放好图片后运行 `python3 tools/pack-art.py` 打包（生成哪些文件、哪些开场就载入，写在这个脚本开头），画里的人物就会转头、呼吸、眨眼、动嘴，头发、耳环和衣摆带物理摆动。立绘的动作参数在 `js/art.js` 的 `CHARS.*.art`，CG 的动作参数和灯光、飘雪、热气的位置在 `js/cg-art.js`。
 
+### 换一套配音
+
+双击 `换声工具.command`（或运行 `python3 tools/voice-studio/app.py`），浏览器会打开换声工具：
+
+1. **导入声音库**：选文件夹或压缩包（zip、tar.gz，Mac 上还有 7z、rar）。自动找出录音、文字、说话人、语气、许可文件，以及 GPT-SoVITS 训练好的权重。JVNV、JVS、JSUT、GPT-SoVITS 的 `.list`、LJSpeech、带表头的 csv / tsv、json、同名 txt 都认得
+2. **给三位角色选声音**：可以自动分配，也可以自己选，参考录音能试听、能换
+3. **生成**：先每人试两句，再生成全部台词。单句可以改念法、改语气、重录；中途停下，下次接着做
+4. **一键替换**：写入 `assets/voice/` 和 `env.js`，口型一起更新。替换前自动备份，在“设置”里能换回
+
+需要 Python 3.9 以上、ffmpeg 和装好的 [GPT-SoVITS](https://github.com/RVC-Boss/GPT-SoVITS)（默认找游戏文件夹旁边的 `tools/gpt-sovits/`，也可以在“设置”里填）。工具只听 127.0.0.1，数据都在 `assets/voice/studio/`，不会提交到仓库，也不会删除任何文件。别人训练的权重先经过检查，带可执行代码的不加载。只用声音本人公开授权、允许语音合成的声音库。
+
+测试：`python3 tests/test_voice_studio.py`
+
 ## 文件
 
 `js/art.js` 人物绘制，`js/scenes.js` 背景与 CG，`js/rig.js` 图片的动作系统，`js/cg-art.js` 图片 CG 的参数，`js/custom-cg.js` 自定义素材，`js/audio.js` 声音，`js/script.js` 剧本解析，`js/engine.js` 主程序。

@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>夜航书店 换声工具</title>
+<link rel="icon" href="data:,">
+<style>
+:root { --bg: #0f1829; --card: #18233a; --well: #111b2f; --ink: #f4efe6; --dim: #a9b7cc; --line: #2c3a56; --amber: #ffc67d; --red: #ff9d8f; --green: #9fd8b0; --serif: "Songti SC", "Noto Serif SC", STSong, SimSun, serif; }
+* { box-sizing: border-box; } [hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.6 "PingFang SC", "Microsoft YaHei", "Noto Sans SC", "WenQuanYi Zen Hei", sans-serif; padding-bottom: 130px; }
+main, header { max-width: 1180px; margin: 0 auto; padding: 0 28px; }
+header { padding-top: 34px; display: flex; align-items: baseline; gap: 18px; flex-wrap: wrap; }
+h1 { font: 500 32px var(--serif); letter-spacing: .06em; margin: 0; } h2 { font: 500 22px var(--serif); margin: 44px 0 4px; } h3 { font: 500 21px var(--serif); margin: 0; }
+p { margin: 0; } .dim, small { color: var(--dim); } small { font-size: 13px; } .warn { color: var(--red); } .good { color: var(--green); }
+button, .file { font: inherit; color: var(--ink); background: #24324f; border: 1px solid transparent; border-radius: 6px; padding: 7px 14px; cursor: pointer; white-space: nowrap; }
+button:hover, .file:hover { background: #2e3f62; } button:disabled { opacity: .4; cursor: default; }
+button.main { background: var(--amber); color: #1b1407; font-weight: 600; } button.main:hover:not(:disabled) { background: #ffd59d; }
+button.link { background: none; padding: 2px 4px; color: var(--amber); } button.icon { width: 34px; height: 34px; padding: 0; border-radius: 50%; flex: none; }
+:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+input[type=text], select, textarea { font: inherit; color: var(--ink); background: var(--well); border: 1px solid var(--line); border-radius: 6px; padding: 7px 10px; min-width: 0; } select { max-width: 100%; }
+input[type=checkbox], input[type=range] { accent-color: var(--amber); }
+.row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; } .grow { flex: 1; }
+#drop { margin-top: 14px; padding: 26px; border: 1.5px dashed #46587c; border-radius: 10px; background: var(--well); } #drop.over { border-color: var(--amber); background: #1c2944; } #drop input[type=text] { flex: 1 1 260px; }
+.file input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.lib { margin-top: 14px; padding: 18px 20px; background: var(--card); border-radius: 10px; display: grid; gap: 10px; }
+.tag { font-size: 13px; padding: 1px 9px; border-radius: 99px; border: 1px solid var(--line); color: var(--dim); } .tag.good { border-color: #4d7b5d; color: var(--green); } .tag.warn { border-color: #8a4b45; color: var(--red); }
+details summary { cursor: pointer; color: var(--dim); font-size: 14px; } pre { white-space: pre-wrap; max-height: 180px; overflow: auto; background: var(--well); padding: 12px; border-radius: 6px; font: 13px/1.6 inherit; margin: 8px 0 0; overflow-wrap: anywhere; }
+#cast { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 14px; }
+.who { background: var(--card); border-radius: 10px; padding: 20px; display: flex; flex-direction: column; gap: 12px; border-top: 3px solid var(--c); position: relative; overflow: hidden; }
+.who img { position: absolute; right: -14px; top: 0; height: 190px; opacity: .9; pointer-events: none; -webkit-mask: linear-gradient(#000 55%, transparent); mask: linear-gradient(#000 55%, transparent); }
+.who > * { position: relative; } .who > img { position: absolute; } .who label { display: grid; gap: 4px; font-size: 13px; color: var(--dim); } .who label select { font-size: 15px; width: 100%; }
+.who .head { min-height: 84px; padding-right: 110px; }
+.ref { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 10px 0; border-top: 1px solid var(--line); } .ref .row { flex-wrap: nowrap; } .ref select { flex: 1 1 0; } .ref p { font-size: 13px; color: var(--dim); overflow-wrap: anywhere; }
+h2, #tools { scroll-margin-top: 16px; } #tools { margin: 14px 0 8px; } #tools button.on { border-color: var(--amber); color: var(--amber); }
+.say { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: 14px; padding: 12px 6px; border-top: 1px solid var(--line); align-items: center; } .say.playing { background: #1c2944; } .say b { font-weight: 500; font-size: 13px; }
+.say .ja { font-size: 14px; color: var(--dim); } .say .side { display: flex; gap: 8px; align-items: center; justify-content: flex-end; flex-wrap: wrap; }
+.edit { grid-column: 2 / -1; display: grid; gap: 8px; } .edit textarea { width: 100%; min-height: 62px; }
+#bar { position: fixed; inset: auto 0 0 0; background: #0b1322; border-top: 1px solid var(--line); } #bar > div { max-width: 1180px; margin: 0 auto; padding: 14px 28px; display: flex; gap: 14px; align-items: center; } #bar .grow { min-width: 0; } #now { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #bar.bad #now { color: var(--red); white-space: normal; }
+progress { width: 100%; height: 6px; accent-color: var(--amber); display: block; margin-top: 6px; }
+dialog { background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: 12px; padding: 26px; width: min(560px, calc(100vw - 40px)); } dialog::backdrop { background: #050a14c0; } dialog form { display: grid; gap: 14px; } dialog input[type=text] { width: 100%; }
+@media (max-width: 900px) { header p { order: 9; flex-basis: 100%; } header h1 { flex: 1; } #cast { grid-template-columns: minmax(0, 1fr); } .say { grid-template-columns: 34px minmax(0, 1fr); } .say .side { grid-column: 2; justify-content: flex-start; } #bar > div { flex-wrap: wrap; } #bar .grow { flex-basis: 100%; } main, header { padding-left: 18px; padding-right: 18px; } }
+</style>
+</head>
+<body>
+<header><h1>换声工具</h1><p class="dim grow">给《夜航书店》换一套配音，全部在这台电脑上完成</p><button id="play-game">打开游戏</button><button id="open-set">设置</button></header>
+<main>
+  <p id="setup" class="warn" style="margin-top:14px" hidden></p>
+  <h2>声音库</h2>
+  <p class="dim">放进来就会自动找出录音、对应的文字、说话人、语气和使用许可。文件只在本机读取，不会改动。</p>
+  <div id="drop">
+    <div class="row"><button class="main" id="pick-folder">选文件夹</button><button id="pick-file">选压缩包</button><span class="dim">也可以把压缩包拖到这里，或贴上路径：</span></div>
+    <form class="row" id="path-form" style="margin-top:12px"><input type="text" id="path" aria-label="声音库路径" placeholder="/Users/…/jvnv"><button>导入</button></form>
+  </div>
+  <div id="libs"></div>
+  <h2>谁用哪个声音</h2>
+  <div class="row"><p class="dim grow">自动分配会按人物设定的音高，给三个人挑不同的成年女声。</p><button id="auto">自动分配</button></div>
+  <div id="cast"></div>
+  <h2>台词</h2>
+  <div class="row" id="tools"></div>
+  <div id="lines"></div>
+</main>
+<div id="bar"><div><div class="grow"><p id="now"></p><progress id="prog" max="1" value="0" hidden></progress></div>
+  <button id="stop" hidden>停下</button><button id="sample">每人先试两句</button><button id="all">生成全部台词</button><button class="main" id="apply">一键替换</button></div></div>
+<dialog id="confirm"><form method="dialog"><h3 id="c-title"></h3><p id="c-text"></p><div class="row" style="justify-content:flex-end"><button value="no">取消</button><button class="main" value="yes" id="c-yes"></button></div></form></dialog>
+<dialog id="settings"><form method="dialog"><h3>设置</h3>
+  <label class="dim">GPT-SoVITS 的文件夹（留空会自动找）<input type="text" id="s-engine"></label><small id="s-found"></small>
+  <label class="dim">读音替换，每行一条，写成「原文=念法」<textarea id="s-read" style="width:100%;min-height:110px"></textarea></label>
+  <div><p class="dim">换回以前的声音</p><div id="s-backs" style="max-height:220px;overflow:auto"></div></div>
+  <div class="row" style="justify-content:flex-end"><button value="no">关闭</button><button class="main" value="save">保存</button></div></form></dialog>
+<script src="/game/js/art.js"></script><script src="/game/js/script.js"></script><script src="/game/js/story-bookstore.js"></script>
+<script>
+'use strict';
+const $ = s => document.querySelector(s), player = new Audio();
+function el(tag, props = {}, ...kids) { const e = document.createElement(tag); for (const [k, v] of Object.entries(props)) { if (k === 'on') for (const n in v) e.addEventListener(n, v[n]); else if (k in e && k !== 'list') e[k] = v; else e.setAttribute(k, v); } e.append(...kids.flat().filter(k => k !== null && k !== undefined && k !== false)); return e; }
+let st = null, refs = {}, only = '', flagged = false, editing = '', playing = '', seenJob = '', open = new Set();
+const say = (text, bad) => { $('#now').textContent = text; $('#bar').classList.toggle('bad', !!bad); };
+async function api(path, body) {
+  const r = await fetch('/api/' + path, body === undefined ? {} : { method: 'POST', headers: { 'X-Voice-Studio': '1' }, body: JSON.stringify(body) }), d = await r.json();
+  if (!r.ok) throw new Error(d.error); return d;
+}
+// 所有按钮共用：做完刷新界面，出错写在底部
+const act = fn => async e => { if (e && e.preventDefault) e.preventDefault(); try { await fn(e); await refresh(); } catch (x) { say(x.message, true); } };
+function ask(title, text, yes) { $('#c-title').textContent = title; $('#c-text').textContent = text; $('#c-yes').textContent = yes; const d = $('#confirm'); d.returnValue = 'no'; d.showModal(); return new Promise(ok => { d.onclose = () => ok(d.returnValue === 'yes'); }); }
+function listen(key, src) { if (playing === key && !player.paused) { player.pause(); playing = ''; mark(); return; } playing = key; player.src = src; player.play().catch(() => { if (playing === key) { playing = ''; mark(); say('这段音频浏览器放不出来', true); } }); mark(); }
+player.onended = () => { playing = ''; mark(); };
+function mark() { for (const b of document.querySelectorAll('[data-play]')) { const on = b.dataset.play === playing; b.textContent = on ? '■' : '▶'; b.setAttribute('aria-label', on ? '停止' : '播放'); const row = b.closest('.say'); if (row) row.classList.toggle('playing', on); } }
+const playButton = (key, src, off) => el('button', { className: 'icon', 'data-play': key, disabled: !!off, on: { click: () => listen(key, src) } }, '▶');
+
+function drawLibs() {
+  $('#libs').replaceChildren(...st.libs.map(l => {
+    const f = l.speakers, usable = f.reduce((a, s) => a + s.usable, 0), clips = f.reduce((a, s) => a + s.clips, 0), text = f.reduce((a, s) => a + s.text, 0), tags = [...new Set(l.licenses.flatMap(x => x.tags))], warn = [...new Set(l.licenses.flatMap(x => x.warn))];
+    const bad = l.weights.filter(w => !w.ok), id = 'lic' + l.id;
+    return el('div', { className: 'lib' },
+      el('div', { className: 'row' }, el('h3', { className: 'grow' }, l.name), l.confirmed ? el('span', { className: 'tag good' }, '已确认授权') : el('span', { className: 'tag warn' }, '待确认授权'), el('button', { className: 'link', on: { click: act(() => api('library/hide', { lib: l.id })) } }, '移出列表')),
+      el('p', {}, `${f.length} 位说话人，${clips} 段录音，${text} 段有文字，${usable} 段适合做参考` + (l.models.length ? `，${l.models.length} 套训练好的模型` : '')),
+      !l.here && el('p', { className: 'warn' }, '原来的位置找不到了，重新导入一次就能继续用。'),
+      !usable && clips > 0 && el('p', { className: 'warn' }, '没有同时满足“3 到 10 秒”和“有文字”的录音。给角色选好声音后，可以自己填一句录音里的原话。'),
+      l.packed > 0 && el('p', { className: 'dim' }, `里面还有 ${l.packed} 个压缩包没有解开，需要的话请单独导入。`),
+      bad.length > 0 && el('details', { open: open.has('w' + l.id), on: { toggle: e => open[e.target.open ? 'add' : 'delete']('w' + l.id) } }, el('summary', {}, `${bad.length} 个模型文件不会使用`), ...bad.map(w => el('p', { className: 'dim' }, `${w.p}：${w.why}`))),
+      el('div', { className: 'row' }, el('span', { className: 'dim' }, '许可'), tags.length ? tags.map(t => el('span', { className: 'tag good' }, t)) : el('span', { className: 'tag warn' }, l.licenses.length ? '没认出许可类型，请看原文' : '没找到许可文件'), warn.map(t => el('span', { className: 'tag ' + (/不得用于/.test(t) ? 'warn' : '') }, t))),
+      l.licenses.length > 0 && el('details', { open: open.has(id), on: { toggle: e => open[e.target.open ? 'add' : 'delete'](id) } }, el('summary', {}, '看许可原文'), ...l.licenses.map(x => el('pre', {}, `${x.file}\n\n${x.text}`))),
+      el('label', { className: 'row' }, el('input', { type: 'checkbox', checked: !!l.confirmed, on: { change: act(e => api('library/confirm', { lib: l.id, yes: e.target.checked })) } }), el('span', { className: 'grow' }, '我看过来源和许可：声音本人公开授权，允许用来做语音合成，声音是成年人')));
+  }));
+}
+
+const colors = (window.GAME || {}).colors || {};
+function speakers() { const out = []; for (const l of st.libs) for (const s of l.speakers) if (!s.minor) out.push([l.id + '\n' + s.name, l, s]); return out; }
+const about = s => [s.f0 ? s.f0 + ' Hz' : '', s.sex === 'M' ? '男' : '', s.usable + ' 段可用'].filter(Boolean).join('，');
+function picker(value, empty, fn, near) {
+  const list = speakers(); if (near) list.sort((a, b) => Math.abs((a[2].f0 || 999) - near) - Math.abs((b[2].f0 || 999) - near));
+  return el('select', { on: { change: act(e => { const [lib, speaker] = e.target.value.split('\n'); return fn(lib ? { lib, speaker } : null); }) } }, el('option', { value: '' }, empty), ...list.map(([v, l, s]) => el('option', { value: v, selected: v === value }, `${s.name}（${about(s)}）${st.libs.length > 1 ? '，' + l.name : ''}`)));
+}
+function drawCast() {
+  $('#cast').replaceChildren(...Object.entries(st.names).map(([who, name]) => {
+    const c = st.cast[who], set = x => api('cast', { who, cast: { ...c, ...x } }), lib = c && st.libs.find(l => l.id === c.lib), now = st.applied[who], key = c && ((c.tone || c).lib + '\n' + (c.tone || c).speaker), mine = refs[key], card = el('div', { className: 'who', style: `--c:${colors[who] || '#ffc67d'}` });
+    card.append(el('img', { src: `/game/assets/${who}/normal.png`, alt: '', on: { error: e => e.target.remove() } }),
+      el('div', { className: 'head' }, el('h3', {}, name), el('small', {}, now ? `游戏里现在是 ${now.speaker}，${now.count} 句` : '游戏里现在没有配音')),
+      el('label', {}, '声音', picker(c ? c.lib + '\n' + c.speaker : '', st.libs.length ? '选一个声音' : '先导入声音库', x => api('cast', { who, cast: x && { ...x, speed: c && c.speed } }), st.targets[who])));
+    if (!c) return card;
+    if (lib && lib.models.length) card.append(el('label', {}, '模型', el('select', { on: { change: act(e => set({ model: e.target.value || null })) } }, el('option', { value: '' }, '官方基础模型'), ...lib.models.map(m => el('option', { value: m.id, selected: m.id === c.model }, `${m.speaker} 训练好的模型`)))));
+    card.append(el('label', {}, '语气参考', picker(c.tone ? c.tone.lib + '\n' + c.tone.speaker : '', '用她自己的录音', x => set({ tone: x }))),
+      el('label', { className: 'row', style: 'display:flex' }, el('input', { type: 'checkbox', checked: c.follow, on: { change: act(e => set({ follow: e.target.checked })) } }), '每句按剧本里的语气换参考录音'),
+      el('label', {}, `语速 ${c.speed.toFixed(2)}`, el('input', { type: 'range', min: 0.8, max: 1.2, step: 0.05, value: c.speed, on: { change: act(e => set({ speed: Number(e.target.value) })) } })));
+    const box = el('details', { open: open.has('r' + who), on: { toggle: e => { open[e.target.open ? 'add' : 'delete']('r' + who); if (e.target.open) need(key); } } }, el('summary', {}, '试听和更换参考录音')); card.append(box);
+    if (open.has('r' + who) && !mine) { box.append(el('p', { className: 'dim' }, '正在挑选……')); need(key); }
+    if (mine && !mine.length) box.append(el('p', { className: 'warn' }, '没有能用的录音。'));
+    for (const [mood, items] of mine || []) {
+      const cur = items.find(x => x.i === c.refs[mood]) || items.find(x => x.t) || items[0], src = c.tone || c;
+      const words = el('input', { type: 'text', value: cur.t, placeholder: '填这段录音里说的原话', 'aria-label': '录音里的原话', style: 'width:100%', on: { change: act(async e => { await api('library/text', { lib: src.lib, i: cur.i, text: e.target.value }); delete refs[key]; await set({ refs: { ...c.refs, [mood]: cur.i } }); }) } });
+      box.append(el('div', { className: 'ref' }, el('div', { className: 'row' }, el('b', { style: 'font-weight:500;width:3em' }, st.moods[mood] || mood), playButton('c' + src.lib + cur.i, `/audio/clip?lib=${src.lib}&i=${cur.i}`),
+        el('select', { 'aria-label': '参考录音', on: { change: act(e => set({ refs: { ...c.refs, [mood]: Number(e.target.value) } })) } }, ...items.map(x => el('option', { value: x.i, selected: x === cur }, `${x.d} 秒 ${x.t || '没有文字'}`)))), words));
+    }
+    return card;
+  })); mark();
+}
+async function need(key) { if (refs[key] || refs[key] === null) return; refs[key] = null; const [lib, speaker] = key.split('\n'); try { const d = await api('references?' + new URLSearchParams({ lib, speaker })); refs[key] = Object.entries(d).sort((a, b) => (b[0] === 'normal') - (a[0] === 'normal')); } catch (x) { refs[key] = []; say(x.message, true); } drawCast(); }
+
+function drawLines() {
+  const n = st.lines.filter(l => l.take).length, bad = st.lines.filter(l => l.take && l.take.flags.length).length, tab = (text, on, fn) => el('button', { className: on ? 'on' : '', 'aria-pressed': on, on: { click: () => { fn(); drawLines(); } } }, text);
+  $('#tools').replaceChildren(tab(`全部 ${st.lines.length}`, !only, () => { only = ''; }), ...Object.entries(st.names).map(([k, v]) => tab(`${v} ${st.lines.filter(l => l.who === k && l.take).length}/${st.lines.filter(l => l.who === k).length}`, only === k, () => { only = k; })), tab(`可能有问题 ${bad}`, flagged, () => { flagged = !flagged; }), el('span', { className: 'dim' }, `已生成 ${n} 句`));
+  const list = st.lines.filter(l => (!only || l.who === only) && (!flagged || (l.take && l.take.flags.length))), busy = st.job.state === 'running';
+  $('#lines').replaceChildren(...list.map(l => {
+    const t = l.take, row = el('div', { className: 'say' }, playButton('t' + l.id, t ? `/audio/take?who=${l.who}&id=${l.id}&v=${encodeURIComponent(t.file)}` : '', !t),
+      el('div', {}, el('b', { style: `color:${colors[l.who]}` }, st.names[l.who]), ' ', el('small', {}, l.tone), el('p', {}, l.zh), el('p', { className: 'ja', lang: 'ja' }, l.ja)),
+      el('div', { className: 'side' }, t && el('small', {}, `${st.moods[t.mood] || t.mood}，${t.dur} 秒`), t && t.flags.map(f => el('span', { className: 'tag warn' }, f)), el('button', { on: { click: () => { editing = editing === l.id ? '' : l.id; drawLines(); } } }, '调整'), el('button', { disabled: busy || !st.cast[l.who], on: { click: act(() => api('generate', { ids: [l.id], who: l.who, again: true })) } }, t ? '重录' : '生成')));
+    if (editing === l.id) row.append(el('div', { className: 'edit' }, el('label', { className: 'dim' }, '念法（字幕不变，读错时改成假名）', el('textarea', { id: 'read', lang: 'ja', value: l.read || l.say })),
+      el('div', { className: 'row' }, el('label', { className: 'dim' }, '语气 ', el('select', { id: 'mood' }, el('option', { value: '' }, '按剧本自动'), ...Object.entries(st.moods).map(([k, v]) => el('option', { value: k, selected: k === l.mood }, v)))),
+        el('button', { on: { click: act(async () => { const v = $('#read').value; await api('line', { id: l.id, read: v === l.say && !l.read ? undefined : v, mood: $('#mood').value }); editing = ''; await api('generate', { ids: [l.id], who: l.who, again: true }); }) }, disabled: busy || !st.cast[l.who] }, '保存并重录'),
+        t && t.count > 1 && el('label', { className: 'dim' }, '用哪一版 ', el('select', { on: { change: act(e => api('line', { id: l.id, take: Number(e.target.value) })) } }, ...Array.from({ length: t.count }, (_, i) => el('option', { value: i, selected: i === t.n }, `第 ${i + 1} 版`)))))));
+    return row;
+  })); mark();
+}
+
+function drawBar() {
+  const j = st.job, busy = j.state === 'running', id = j.state + j.text + j.done, castable = Object.keys(st.cast).length > 0;
+  $('#stop').hidden = !(busy && j.kind === 'generate'); $('#prog').hidden = !busy; if (j.total) $('#prog').value = j.done / j.total; else $('#prog').removeAttribute('value');
+  if (busy) say((j.total ? `${j.done + 1 > j.total ? j.total : j.done + 1} / ${j.total}　` : '') + j.text + (j.left ? `　还要约 ${j.left > 90 ? Math.round(j.left / 60) + ' 分钟' : j.left + ' 秒'}` : ''));
+  else if (j.state !== 'idle' && seenJob !== id) say(j.text + (j.fails.length ? '：' + j.fails[0].why : ''), j.state === 'failed' || j.fails.length > 0);
+  else if (j.state === 'idle' && !$('#now').textContent) say('先导入一个声音库');
+  seenJob = id; for (const b of ['#sample', '#all']) $(b).disabled = busy || !castable; $('#apply').disabled = busy || !st.lines.some(l => l.take);
+  for (const b of ['#pick-folder', '#pick-file', '#auto']) $(b).disabled = busy;
+  const e = st.engine, miss = [!e.home || !e.python ? '没有找到 GPT-SoVITS，请在“设置”里填它的文件夹。' : '', e.ffmpeg ? '' : '没有找到 ffmpeg，装好后重新打开本工具（终端运行 brew install ffmpeg）。'].filter(Boolean); $('#setup').hidden = !miss.length; $('#setup').textContent = miss.join('');
+}
+let last = {}, timer = 0;
+async function refresh() {
+  clearTimeout(timer);
+  try {
+    st = await api('state'); const busy = st.job.state === 'running', typing = document.activeElement && /^(TEXTAREA|SELECT)$|^INPUT$/.test(document.activeElement.tagName) && document.activeElement.type !== 'checkbox' && document.activeElement.closest('#libs, #cast, #lines');
+    // 只重画变了的部分；正在打字时先不动那一块
+    const parts = { libs: [drawLibs, [st.libs]], cast: [drawCast, [st.libs, st.cast, st.applied, refs]], lines: [drawLines, [st.lines, st.cast, busy]] };
+    for (const k in parts) { const now = JSON.stringify(parts[k][1]); if (last[k] !== now && !(typing && typing.id === k && busy)) { last[k] = now; parts[k][0](); } } drawBar();
+  } catch (x) { say(/fetch|network|load failed/i.test(x.message) ? '换声工具已经关掉了，重新双击打开后再刷新这一页' : x.message, true); }
+  timer = setTimeout(refresh, st && st.job.state === 'running' ? 900 : 4000);
+}
+
+async function upload(files) {
+  const batch = [...crypto.getRandomValues(new Uint8Array(8))].map(x => x.toString(16).padStart(2, '0')).join(''); let n = 0;
+  for (const f of files) { say(`正在读取 ${++n} / ${files.length}　${f.name}`); const r = await fetch('/api/upload?' + new URLSearchParams({ batch, name: f.name }), { method: 'PUT', headers: { 'X-Voice-Studio': '1' }, body: f }); if (!r.ok) throw new Error((await r.json()).error); }
+  await api('library/uploaded', { batch });
+}
+const drop = $('#drop');
+for (const n of ['dragover', 'dragleave', 'drop']) addEventListener(n, e => { e.preventDefault(); drop.classList.toggle('over', n === 'dragover'); });
+addEventListener('drop', act(async e => {
+  const items = [...e.dataTransfer.items].map(i => i.webkitGetAsEntry && i.webkitGetAsEntry()), files = [...e.dataTransfer.files];
+  if (items.some(i => i && i.isDirectory)) throw new Error('文件夹请用“选文件夹”，这样不用复制一遍');
+  if (files.length) await upload(files);
+}));
+$('#pick-folder').onclick = act(() => api('choose', { kind: 'folder' })); $('#pick-file').onclick = act(() => api('choose', { kind: 'file' }));
+$('#path-form').onsubmit = act(async () => { if ($('#path').value.trim()) { await api('library/add', { path: $('#path').value }); $('#path').value = ''; } });
+$('#auto').onclick = act(async () => { if (Object.keys(st.cast).length && !await ask('重新分配三个人的声音？', '现在选的声音会换掉。已经生成的台词还在，选回原来的声音就能看到。', '重新分配')) return; const d = await api('cast/auto', {}); say(d.people < Object.keys(st.names).length ? `只有 ${d.people} 个合适的女声，有人用了同一个声音。再导入一个声音库就能分开` : '分配好了，可以先每人试两句', d.people < Object.keys(st.names).length); });
+$('#sample').onclick = act(() => api('generate', { sample: true })); $('#stop').onclick = act(() => api('stop', {})); $('#all').onclick = act(() => api('generate', {}));
+$('#apply').onclick = act(async () => {
+  const text = Object.entries(st.names).map(([k, v]) => [v, st.lines.filter(l => l.who === k && l.take).length, st.lines.filter(l => l.who === k).length]).filter(x => x[1]).map(([v, a, b]) => `${v} ${a} 句` + (a < b ? `（还有 ${b - a} 句没生成，会没有声音）` : '')).join('，');
+  if (await ask('把新声音放进游戏？', text + '。现在的录音会先备份，随时能在设置里换回来。', '替换')) say((await api('apply', {})).text);
+});
+$('#play-game').onclick = () => window.open('/game/bookstore.html');
+$('#open-set').onclick = () => {
+  $('#s-engine').value = st.engine.custom; $('#s-found').textContent = st.engine.home ? '正在用 ' + st.engine.home : '没有自动找到'; $('#s-read').value = Object.entries(st.readings).map(x => x.join('=')).join('\n');
+  $('#s-backs').replaceChildren(...(st.backups.length ? st.backups.map(b => el('div', { className: 'row', style: 'padding:6px 0' }, el('span', { className: 'grow' }, `${b.time} ${b.why}：${b.people.map(w => st.names[w] + (b.applied[w] ? '用 ' + b.applied[w].speaker : '没有配音')).join('，')}`), el('button', { type: 'button', on: { click: act(async () => { const d = await api('restore', { id: b.id }); $('#settings').close(); say(d.text); }) } }, '换回'))) : [el('small', {}, '还没有替换过')]));
+  const d = $('#settings'); d.returnValue = 'no'; d.onclose = act(async () => { if (d.returnValue === 'save') { await api('settings', { engine: $('#s-engine').value, readings: Object.fromEntries($('#s-read').value.split('\n').map(x => x.split(/[=＝]/).map(y => y.trim())).filter(x => x[0] && x[1])) }); say('设置存好了'); } }); d.showModal();
+};
+// 台词直接从剧本读，文件名和游戏里用的是同一套算法，改了剧本刷新这一页就行
+(async () => {
+  try {
+    const ids = Object.fromEntries(GAME.chars.map(c => [Art.CHARS[c].name, c])), names = Object.fromEntries(GAME.chars.map(c => [c, Art.CHARS[c].name]));
+    await api('lines', { names, lines: Script.parse(GAME.story).ops.filter(o => o.ja && ids[o.who]).map(o => ({ id: Script.voiceId(ids[o.who], o.ja), who: ids[o.who], ja: o.ja, zh: o.text, tone: o.tone || '' })) });
+  } catch (x) { say('剧本读不出来：' + x.message, true); }
+  refresh();
+})();
+</script>
+</body>
+</html>
