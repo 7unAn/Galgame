@@ -104,7 +104,7 @@
       if (u < d) return -Math.sin(u / d * Math.PI) * h * (1 - u / d * 0.55); const w = u - d; return Math.PI * h / d * 0.45 / 17.3 * Math.exp(-10 * w) * Math.sin(17.3 * w);
     }, shake = (a, d) => (u < d ? Math.sin(u * 36) * a * (1 - u / d) : 0), settle = ease(u / 0.35);
     switch (expr) {
-      case 'surprise': return [0, hop(20, 0.32)]; case 'laugh': return [0, hop(9, 0.27, 3)]; case 'pout': return [shake(7, 0.5), 0]; case 'dot': return [0, hop(7, 0.18)];
+      case 'surprise': return [0, hop(20, 0.32)]; case 'laugh': return [0, hop(9, 0.27, 3)]; case 'pout': case 'sulk': return [shake(7, 0.5), 0]; case 'dot': return [0, hop(7, 0.18)];
       case 'panic': return [Math.sin(t * 27) * 1.5, hop(7, 0.2, 3)]; case 'dizzy': return [Math.sin(t * 2.6) * 9, Math.abs(Math.sin(t * 2.6)) * 5]; case 'bliss': return [Math.sin(t * 3) * 4, -Math.abs(Math.sin(t * 3)) * 4];
       case 'shy': return [0, settle * 9]; case 'sad': case 'teary': return [0, settle * 11]; case 'proud': return [0, -settle * 7]; default: return [0, 0];
     }
@@ -116,7 +116,7 @@
     const lasting = expr === 'dizzy' || expr === 'bliss' || expr === 'panic', a = Math.min(1, u / 0.12) * (lasting ? 1 : 1 - ease((u - 1.7) / 0.4)); if (a <= 0) return;
     const pop = u < 0.28 ? 1 + Math.sin(u / 0.28 * Math.PI) * 0.35 : 1; c.save(); c.globalAlpha *= a; c.translate(x, y); c.scale(s * pop, s * pop); c.lineCap = c.lineJoin = 'round'; c.lineWidth = 2.5; c.strokeStyle = '#fff';
     switch (expr) {
-      case 'pout': c.translate(128, -108); for (const [k, col] of [[13, '#fff'], [7, '#e2516a']]) { c.strokeStyle = col; c.lineWidth = k; for (let i = 0; i < 4; i++) { c.save(); c.rotate(i * TAU / 4); c.beginPath(); c.moveTo(7, 25); c.quadraticCurveTo(9, 9, 25, 7); c.stroke(); c.restore(); } } break;
+      case 'pout': case 'sulk': c.translate(128, -108); for (const [k, col] of [[13, '#fff'], [7, '#e2516a']]) { c.strokeStyle = col; c.lineWidth = k; for (let i = 0; i < 4; i++) { c.save(); c.rotate(i * TAU / 4); c.beginPath(); c.moveTo(7, 25); c.quadraticCurveTo(9, 9, 25, 7); c.stroke(); c.restore(); } } break;
       case 'jito': c.fillStyle = '#a9d6f5'; c.strokeStyle = '#5b8fb8'; drop(c, 122, -78 + Math.min(1, u / 1.4) * 34, 12); break;
       case 'panic': c.fillStyle = '#bfe3fb'; c.strokeStyle = '#5b8fb8'; for (let i = 0; i < 5; i++) { const k = (t * 1.5 + i * 0.2) % 1, g = -2.5 + i * 0.47; c.save(); c.globalAlpha *= 1 - k; c.translate(Math.cos(g) * (120 + k * 60), -20 + Math.sin(g) * (120 + k * 50)); c.rotate(g + Math.PI / 2); drop(c, 0, 0, 8); c.restore(); } break;
       case 'dizzy': c.fillStyle = '#ffd866'; c.strokeStyle = '#b98524'; for (let i = 0; i < 4; i++) { const k = t * 2.4 + i * TAU / 4; star4(c, Math.cos(k) * 104, -158 + Math.sin(k) * 24, 15 + Math.sin(k) * 4, t); } break;
@@ -535,6 +535,17 @@
     } },
   });
 
+  // 贴近的特写：整张画都是近景，靠图片表现；没有配图时借用相近的场景
+  const closeUpCG = (title, char, like, names) => ({ title, char, camera: [[640, 372, 1.0], [640, 350, 1.3], 16], variants: names.map((name, i) => ({ ...CG[like].variants[Math.min(i, CG[like].variants.length - 1)], name })), draw: (c, t, v) => CG[like].draw(c, t, v) });
+  Object.assign(CG, {
+    scarf: closeUpCG('一条围巾', 'xu', 'snow', ['围上', '靠近']),
+    lap: closeUpCG('枕着一本书', 'xu', 'morning', ['念书', '低头']),
+    collar: closeUpCG('领口的尺寸', 'xinghe', 'fitting', ['愣住', '别过脸']),
+    paint: closeUpCG('眼角的星星', 'xinghe', 'fitting', ['屏住呼吸', '画好了']),
+    foam: closeUpCG('第六条', 'sumian', 'latte', ['手帕', '移不开眼']),
+    ribbon: closeUpCG('下班时间', 'sumian', 'latte', ['摘下头饰', '是木绵']),
+  });
+
   // ---------- 图片版背景与 CG ----------
   // 各背景的动态效果写在 js/cg-art.js 的 BG_FX 和 CG_FX，坐标按 1280×720：
   // snow 是能看到雪的窗户 [[左, 上, 右, 下], ...]，null 表示在室外；glow 是灯 [x, y, 半径, 颜色]；twinkle 是会闪的小灯；steam 是热气 [x, y, 大小]；
@@ -556,9 +567,9 @@
     }
     return panes.get(im);
   }
-  function effects(c, F, t, at) {
+  function effects(c, F, t, at, clear) {
     if (!F) return; c.save(); if (at) { c.translate(at.x, at.y); c.scale(at.w / W, at.w / W); }
-    if (F.snow === null) flakes(c, t, true);
+    if (F.snow === null) flakes(c, t, true, clear);
     else if (F.snow && at) {
       const l = layerCv.getContext('2d'); l.setTransform(Q, 0, 0, Q, 0, 0); l.globalCompositeOperation = 'source-over'; l.globalAlpha = 1; l.clearRect(0, 0, W, H); flakes(l, t, false);
       l.globalCompositeOperation = 'destination-in'; l.drawImage(glass(at.im, F.snow), 0, 0, W, at.h * W / at.w); l.globalCompositeOperation = 'source-over'; c.drawImage(layerCv, 0, 0, W, H);
@@ -571,11 +582,12 @@
   }
   // 柔边的雪：远处细密而慢，近处大而虚；只在室外才有近景
   const puff = () => still('puff', c => { const g = c.createRadialGradient(40, 40, 0, 40, 40, 40); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.45, 'rgba(255,255,255,.75)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, 80, 80); });
-  function flakes(c, t, open) {
+  function flakes(c, t, open, clear = []) {
     const im = puff(), k = im.width / W; c.save();
     for (let i = 0; i < (open ? 190 : 110); i++) {
       const [a, b, z] = drops[i % 220], near = open && i % 19 === 0, r = near ? 9 + z * 11 : 1.6 + z * 3.4, v = near ? 120 + z * 60 : 26 + z * 46, y = ((b * 780 + t * v) % 780) - 30, x = (((a * 1400 + Math.sin(t * (0.5 + z * 0.4) + i) * (14 + z * 22) - t * (near ? 34 : 9)) % 1400) + 1400) % 1400 - 60;
-      c.globalAlpha = near ? 0.3 : 0.45 + z * 0.45; c.drawImage(im, 0, 0, 80 * k, 80 * k, x - r, y - r, r * 2, r * 2);
+      const over = clear.reduce((m, [fx, fy, rx, ry]) => Math.min(m, Math.hypot((x - fx) / rx, (y - fy) / ry)), 9), fade = near ? 1 : Math.max(0, Math.min(1, (over - 0.95) * 5)); if (!fade) continue; // clear 是脸的范围，细雪不落在脸上
+      c.globalAlpha = (near ? 0.3 : 0.45 + z * 0.45) * fade; c.drawImage(im, 0, 0, 80 * k, 80 * k, x - r, y - r, r * 2, r * 2);
     }
     c.restore();
   }
@@ -589,6 +601,7 @@
   const STAGING = {
     page: ['bookshop', 'xu', 640, 1.18], tram: ['tram', 'xu', 600, 1.2], press: ['workshop', 'xu', 640, 1.12], snow: ['street', 'xu', 640, 1.24], morning: ['room_day', 'xu', 660, 1.14],
     fitting: ['atelier', 'xinghe', 640, 1.2], stage: ['stage', 'xinghe', 640, 1.08], latte: ['cafe', 'sumian', 640, 1.18], hotpot: ['kotatsu', null], shrine: ['shrine', 'each', 640, 1.16],
+    scarf: ['street', 'xu', 640, 1.4], lap: ['kotatsu', 'xu', 640, 1.4], collar: ['atelier', 'xinghe', 640, 1.4], paint: ['stage', 'xinghe', 640, 1.4], foam: ['cafe', 'sumian', 640, 1.4], ribbon: ['cafe', 'sumian', 640, 1.3],
   };
   function blurred(id) { const im = picture('bg', id); return still('blur/' + id, c => { const a = canvas(W / 5, H / 5), b = a.getContext('2d'); b.imageSmoothingQuality = 'high'; b.drawImage(im, 0, 0, a.width, a.height); c.imageSmoothingQuality = 'high'; c.drawImage(a, -W * 0.09, -H * 0.12, W * 1.18, H * 1.18); }); }
   function staged(c, id, v, t) {
@@ -597,13 +610,17 @@
     if (who) one(who, v, x, v.near ? s * 1.22 : s); else { one('xinghe', { expr: v.a[0], turn: 0.4 }, 285, 0.86); one('sumian', { expr: v.a[2], turn: -0.4 }, 995, 0.86); one('xu', { expr: v.a[1] }, 640, 0.92); }
     effects(c, { ...FX[bg], snow: (FX[bg] || {}).snow === null ? null : undefined, glow: null, twinkle: null, steam: id === 'latte' || id === 'hotpot' ? [[600, 700, 1.6], [690, 700, 1.4]] : null, motes: id === 'page' || id === 'press' || id === 'fitting' ? [640, 330] : null }, t);
   }
+  // 画里各张脸的范围 [x, y, 半宽, 半高]，按 1280 宽
+  const faces = key => { const R = (window.CG_ART || {})[key]; return R ? (R.cast || [R]).map(r => [r.face.cx, r.face.cy, r.face.rx, r.face.ry].map(v => v * W / 1672)) : []; };
   // 专门画的 CG：整张插画用动作系统动起来，坐标写在 js/cg-art.js
-  function painted(c, id, vi, v, t, L) {
+  function painted(c, id, vi, v, t, L, eye) {
     const key = `${id}-${vi}`, im = picture('cg', key), R = (window.CG_ART || {})[key], fx = window.CG_FX || {}, F = fx[key] || fx[id] || { motes: 1 }; if (!im) return false;
     const k = Math.max(W / im.naturalWidth, H / im.naturalHeight) * (F.shake ? 1.03 : 1.015), w = im.naturalWidth * k, h = im.naturalHeight * k, place = { x: (W - w) / 2, y: (H - h) / 2 + (F.shake ? bump(t) : 0), u: w / 1672 }, z = L ? L[2] : 1, X = L ? W / 2 + (place.x - L[0]) * z : place.x, Y = L ? H / 2 + (place.y - L[1]) * z : place.y, shut = picture('cg', key + '-closed') || im, open = picture('cg', key + '-talk') || im;
-    const out = R && window.Rig && Rig.render('cg/' + key, { swing: [], scene: true, size: 1672, ...R }, { face: im, shut, half: open, open }, voiced({ talk: v.talk, wind: v.wind, speaker: v.speaker }), t, { x: X, y: Y, u: place.u * z });
+    // 推近时人物比背景长得快，镜头轻晃时也移得多，有前后层次；eye 是视线中心。构图相同的差分写 like，共用同一套动作，只换表情
+    const push = ease((z - 1) / 0.9), far = 2.4 + 4 * push, dolly = { x: ((eye ? eye[0] : W / 2) - place.x) / place.u, y: ((eye ? eye[1] : H / 2) - place.y) / place.u, k: 0.075 * push, sx: Math.sin(t * 0.47) * far, sy: Math.sin(t * 0.36 + 1) * far * 0.5 };
+    const out = R && window.Rig && Rig.render('cg/' + (R.like || key), { swing: [], scene: true, size: 1672, ...R }, { face: im, shut, half: open, open }, voiced({ talk: v.talk, wind: v.wind, speaker: v.speaker, dolly }), t, { x: X, y: Y, u: place.u * z });
     c.imageSmoothingQuality = 'high'; if (out) c.drawImage(out, 0, 0, W, H); else c.drawImage(im, X, Y, w * z, h * z);
-    c.save(); if (L) { c.translate(W / 2, H / 2); c.scale(z, z); c.translate(-L[0], -L[1]); } effects(c, F, t, { im, x: place.x, y: place.y, w, h }); c.restore();
+    c.save(); if (L) { c.translate(W / 2, H / 2); c.scale(z, z); c.translate(-L[0], -L[1]); } effects(c, F, t, { im, x: place.x, y: place.y, w, h }, faces(key)); c.restore();
     return true;
   }
   // ---------- 镜头 ----------
@@ -617,14 +634,23 @@
     const r = R.cast ? R.cast.find(a => a.who === who) || R.cast[0] : R, u = W / 1672 * 1.015, f = r.face, e = r.eyes, p = part === 'mouth' && r.mouth ? r.mouth : part === 'hands' && r.hands ? r.hands : part === 'eyes' && e ? [(e[0][0] + e[1][0]) / 2, (e[0][1] + e[1][1]) / 2] : [f.cx, f.cy + f.ry * 0.12];
     const x = W / 2 + (p[0] - 836) * u, y = H / 2 + (p[1] - 470.5) * u; return [...within([x, y, z]), x, y];
   }
+  /** 两个差分是不是同一构图，只有表情不同 */
+  const twin = (id, a, b) => { const A = window.CG_ART || {}, x = `${id}-${a}`, y = `${id}-${b}`; return !!(A[x] && A[y] && picture('cg', x) && picture('cg', y) && (A[x].like || x) === (A[y].like || y)); };
+  // 近景里漂浮的柔光圆点，只在左右两侧，不挡脸
+  const disc = () => still('disc', c => { const g = c.createRadialGradient(100, 100, 0, 100, 100, 100); g.addColorStop(0, 'rgba(255,206,160,.55)'); g.addColorStop(0.8, 'rgba(255,196,160,.75)'); g.addColorStop(0.92, 'rgba(255,214,180,.9)'); g.addColorStop(1, 'rgba(255,200,170,0)'); c.fillStyle = g; c.fillRect(0, 0, 200, 200); });
+  function bokeh(c, k, t) {
+    const im = disc(), q = im.width / W; c.save(); c.globalCompositeOperation = 'screen';
+    for (let i = 0; i < 12; i++) { const [a, b, z] = drops[i + 130], r = 22 + z * 50, x = (i % 2 ? a * 0.26 : 0.74 + a * 0.26) * W + Math.sin(t * 0.21 + i) * 26, y = H + 80 - ((b * 900 + t * (7 + z * 9)) % (H + 160)); c.globalAlpha = k * (0.07 + 0.13 * z) * (0.6 + 0.4 * Math.sin(t * (0.5 + a * 0.5) + i * 2)); c.drawImage(im, 0, 0, 200 * q, 200 * q, x - r, y - r, r * 2, r * 2); }
+    c.restore();
+  }
   // 近景：四周虚化，边缘泛起暖色，视线自然落在脸上。k 从 0 到 1
   const soft = new Map(), softCv = canvas(W / 4, H / 4);
   function haze(im) {
     if (!soft.has(im)) { const w = 200, h = Math.round(w * im.naturalHeight / im.naturalWidth), a = canvas(w / 2, h / 2), b = canvas(w, h), x = a.getContext('2d'), y = b.getContext('2d'); x.imageSmoothingQuality = y.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, a.width, a.height); y.drawImage(a, 0, 0, w, h); soft.set(im, b); }
     return soft.get(im);
   }
-  function closeUp(c, k, t, im, at, sx, sy) {
-    if (k <= 0) return; const r0 = 250 - 40 * k, r1 = 640;
+  function closeUp(c, k, t, im, at, sx, sy, size = 0) {
+    if (k <= 0) return; const r0 = Math.max(250 - 40 * k, size * 0.8), r1 = Math.max(640, r0 + 380); // size 是脸在屏幕上的半高，虚化从脸外面开始
     if (im) {
       const l = softCv.getContext('2d'); l.setTransform(0.25, 0, 0, 0.25, 0, 0); l.globalCompositeOperation = 'source-over'; l.clearRect(0, 0, W, H); l.imageSmoothingQuality = 'high'; l.drawImage(haze(im), at.x, at.y, at.w, at.h);
       const g = l.createRadialGradient(sx, sy, r0, sx, sy, r1); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.55, 'rgba(0,0,0,.55)'); g.addColorStop(1, 'rgba(0,0,0,.95)'); l.globalCompositeOperation = 'destination-in'; l.fillStyle = g; l.fillRect(0, 0, W, H);
@@ -632,7 +658,7 @@
     }
     c.save(); const warm = c.createRadialGradient(sx, sy, 180, sx, sy, 860), breath = 0.86 + 0.14 * Math.sin(t * 1.5);
     warm.addColorStop(0, 'rgba(255,196,170,0)'); warm.addColorStop(0.6, `rgba(255,170,160,${0.16 * k * breath})`); warm.addColorStop(1, `rgba(255,140,150,${0.34 * k * breath})`); c.globalCompositeOperation = 'soft-light'; c.fillStyle = warm; c.fillRect(0, 0, W, H);
-    const dark = c.createRadialGradient(sx, sy, 330, sx, sy, 900); dark.addColorStop(0, 'rgba(48,18,40,0)'); dark.addColorStop(1, `rgba(48,18,40,${0.42 * k})`); c.globalCompositeOperation = 'source-over'; c.fillStyle = dark; c.fillRect(0, 0, W, H); c.restore();
+    const dark = c.createRadialGradient(sx, sy, 330, sx, sy, 900); dark.addColorStop(0, 'rgba(48,18,40,0)'); dark.addColorStop(1, `rgba(48,18,40,${0.42 * k})`); c.globalCompositeOperation = 'source-over'; c.fillStyle = dark; c.fillRect(0, 0, W, H); c.restore(); bokeh(c, k, t);
   }
   /** speaker 是正在说话的角色 id，没有人说话时为 null，鉴赏时省略。shot 是推镜头 { lens, k, pulse }：k 近景程度，pulse 心跳 */
   function drawCG(c, id, vi, t, camT = null, speaker, shot) {
@@ -641,8 +667,8 @@
     let L = pic ? (shot ? shot.lens : baseLens(id, camT)) : null;
     if (shot && L) { const sway = 1.6 * shot.k; L = within([L[0] + Math.sin(t * 0.55) * sway, L[1] + Math.sin(t * 0.41 + 1) * sway, L[2] * (1 + 0.012 * shot.k * (shot.pulse || 0))]); }
     if (!pic && camT !== null && g.camera) { const [a, b, d] = g.camera; S && picture('bg', S[0]) ? cam(c, camT, [W / 2, H / 2 + (a[1] - H / 2) * 0.3, 1.0 + (a[2] - 1) * 0.3], [W / 2, H / 2 + (b[1] - H / 2) * 0.3, 1.0 + (b[2] - 1) * 0.3], d) : cam(c, camT, a, b, d); }
-    if (pic && painted(c, id, vi, v, t, L)) {
-      if (shot) { const k = Math.max(W / pic.naturalWidth, H / pic.naturalHeight) * 1.015 * L[2], w = pic.naturalWidth * k, h = pic.naturalHeight * k; closeUp(c, shot.k, t, pic, { x: W / 2 + (W / 2 - L[0]) * L[2] - w / 2, y: H / 2 + (H / 2 - L[1]) * L[2] - h / 2, w, h }, W / 2 + (shot.lens[3] - L[0]) * L[2], H / 2 + (shot.lens[4] - L[1]) * L[2]); }
+    if (pic && painted(c, id, vi, v, t, L, shot && L && [shot.lens[3], shot.lens[4]])) {
+      if (shot) { const k = Math.max(W / pic.naturalWidth, H / pic.naturalHeight) * 1.015 * L[2], w = pic.naturalWidth * k, h = pic.naturalHeight * k; closeUp(c, shot.k, t, pic, { x: W / 2 + (W / 2 - L[0]) * L[2] - w / 2, y: H / 2 + (H / 2 - L[1]) * L[2] - h / 2, w, h }, W / 2 + (shot.lens[3] - L[0]) * L[2], H / 2 + (shot.lens[4] - L[1]) * L[2], Math.max(0, ...faces(`${id}-${vi}`).map(f => f[3])) * L[2]); }
     } else { if (S && picture('bg', S[0]) && (S[1] ? [S[1]] : ['xu', 'xinghe', 'sumian']).every(k => face(k === 'each' ? v.char : k, 'normal'))) staged(c, id, v, t); else g.draw(c, t, v); }
     c.restore();
   }
@@ -657,5 +683,5 @@
     if (k <= 0.01) return; if (front) return closeUp(c, k * 0.8, t, null, null, W / 2, 300);
     if (picture('bg', id)) { c.save(); c.globalAlpha = k; c.drawImage(blurred(id), 0, 0, W, H); c.restore(); }
   }
-  window.Scenes = { preload, warm, setQuality, picture, W, H, BG, CG, drawBG, drawCG, drawSprite, drawNear, baseLens, focus, ease };
+  window.Scenes = { preload, warm, setQuality, picture, W, H, BG, CG, drawBG, drawCG, drawSprite, drawNear, baseLens, focus, twin, snug: (id, vi) => ((window.CG_ART || {})[`${id}-${vi}`] || {}).close || 0, ease };
 })();

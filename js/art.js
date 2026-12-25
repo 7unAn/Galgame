@@ -19,6 +19,7 @@
     closed:  { open: 0,    brow: -0.08, by: 0,  mouth: 'soft',  blush: 0.5,  lx: 0,   ly: 0 },
     // 搞笑颜艺
     pout:    { open: 0.8,  brow: 0.26, by: 5,  mouth: 'puff',  blush: 0.8,  lx: 0.6, ly: 0 },
+    sulk:    { open: 0.62, brow: 0.2,  by: 2,  mouth: 'puff',  blush: 0.9,  lx: 0.8, ly: 0 },
     jito:    { open: 0.4,  brow: 0.03, by: 3,  mouth: 'flat',  blush: 0.05, lx: 0,   ly: 0 },
     dizzy:   { open: 0,    brow: -0.2, by: -4, mouth: 'wave',  blush: 0.5,  lx: 0,   ly: 0, eyes: 'spiral' },
     dot:     { open: 0,    brow: -0.06, by: -9, mouth: 'dot',  blush: 0.1,  lx: 0,   ly: 0, eyes: 'dot' },
@@ -58,45 +59,50 @@
 
   // 图片立绘；没有图片时自动改用代码绘制。坐标是原图（1024×1536）的像素位置，含义见 js/rig.js。
   // motion 是待机动作的性格：木绵几乎不动，星禾停不下来
-  const instead = { tender: 'smile', laugh: 'smile', tease: 'smile', sad: 'normal', serious: 'normal', talk1: 'normal', talk2: 'surprise', pout: 'serious', jito: 'tease', dizzy: 'surprise', dot: 'surprise', bliss: 'laugh', proud: 'tease', panic: 'shy', teary: 'sad' };
-  CHARS.xu.art = { base: 'assets/xu/', cx: 490, eyeY: 381, unit: 0.833, instead, rig: {
+  const instead = { tender: 'smile', laugh: 'smile', tease: 'smile', sad: 'normal', serious: 'normal', talk1: 'normal', talk2: 'surprise', pout: 'serious', sulk: 'pout', jito: 'tease', dizzy: 'surprise', dot: 'surprise', bliss: 'laugh', proud: 'tease', panic: 'shy', teary: 'sad' };
+  CHARS.xu.art = { base: 'assets/xu/', cx: 491, eyeY: 385, unit: 0.833, instead, rig: {
     size: 1024,
-    face: { cx: 495, cy: 350, rx: 190, ry: 200 }, neck: [545, 562], waist: 1010, eyes: [[428, 394, 38, 21, -0.21], [546, 369, 38, 21, -0.21]], mouth: [505, 470, 64, 43, -0.12], seed: 0.8, motion: { speed: 0.92, yaw: 0.9, nod: 1, roll: 1.1 },
+    face: { cx: 492, cy: 348, rx: 182, ry: 190 }, neck: [545, 556], waist: 1010, eyes: [[422, 397, 46, 28, -0.21], [545, 372, 50, 27, -0.07]], mouth: [503, 468, 44, 30, -0.16], seed: 0.8, motion: { speed: 0.92, yaw: 0.9, nod: 1, roll: 1.1 },
     swing: [
-      { root: [350, 335], tip: [376, 592], width: 34, stiff: 40, damp: 3.6, max: 15, gain: 1, idle: 1.6 },
-      { root: [330, 350], tip: [316, 482], width: 18, stiff: 62, damp: 4.6, max: 10, gain: 0.8, idle: 1.3 },
-      { root: [604, 420], tip: [580, 626], width: 20, stiff: 44, damp: 3.8, max: 12, gain: 0.9, idle: 1.5 },
-      { root: [668, 340], tip: [672, 512], width: 20, stiff: 80, damp: 6, max: 5, gain: 0.4, idle: 0.8 },
-      { root: [458, 250], tip: [492, 390], width: 26, stiff: 100, damp: 9, max: 4, gain: 0.25, idle: 0.5 },
-      { root: [430, 462], tip: [431, 494], width: 14, stiff: 60, damp: 3, max: 10, gain: 0.7, idle: 0.5, wind: 0.3 },
-      { root: [606, 430], tip: [608, 464], width: 14, stiff: 60, damp: 3, max: 10, gain: 0.7, idle: 0.5, wind: 0.3 },
-      { root: [385, 960], tip: [330, 1240], width: 90, stiff: 26, damp: 4.5, max: 9, on: 'body', idle: 1.6 },
-      { root: [500, 970], tip: [590, 1262], width: 100, stiff: 24, damp: 4.5, max: 9, on: 'body', idle: 1.6 },
+      { root: [396, 430], tip: [428, 668], width: 34, stiff: 36, damp: 3.4, max: 15, gain: 1, idle: 1.6 },
+      { root: [348, 330], tip: [344, 505], width: 24, stiff: 58, damp: 4.4, max: 10, gain: 0.8, idle: 1.3 },
+      { root: [582, 430], tip: [594, 640], width: 26, stiff: 42, damp: 3.6, max: 13, gain: 0.9, idle: 1.5 },
+      { root: [642, 380], tip: [650, 536], width: 38, stiff: 76, damp: 5.6, max: 5, gain: 0.4, idle: 0.8 },
+      { root: [506, 262], tip: [512, 356], width: 14, stiff: 90, damp: 8, max: 4, gain: 0.3, idle: 0.6 },
+      { root: [427, 452], tip: [427, 476], width: 13, stiff: 60, damp: 3, max: 9, gain: 0.7, idle: 0.5, wind: 0.3 },
+      { root: [618, 428], tip: [619, 456], width: 13, stiff: 60, damp: 3, max: 9, gain: 0.7, idle: 0.5, wind: 0.3 },
+      { root: [360, 1270], tip: [290, 1536], width: 110, stiff: 26, damp: 4.5, max: 9, on: 'body', idle: 1.6 },
+      { root: [640, 1270], tip: [720, 1536], width: 110, stiff: 24, damp: 4.5, max: 9, on: 'body', idle: 1.6 },
     ],
   } };
-  CHARS.xinghe.art = { base: 'assets/xinghe/', cx: 502, eyeY: 349, unit: 0.81, instead, rig: {
+  CHARS.xinghe.art = { base: 'assets/xinghe/', cx: 498, eyeY: 361, unit: 0.83, instead, rig: {
     size: 1024,
-    face: { cx: 505, cy: 325, rx: 185, ry: 190 }, neck: [530, 520], waist: 985, eyes: [[444, 358, 38, 20, -0.17], [556, 339, 38, 20, -0.17]], mouth: [519, 433, 62, 41, -0.12], seed: 1.6, motion: { speed: 1.18, yaw: 1.35, nod: 1.3, roll: 1.3 },
+    face: { cx: 505, cy: 325, rx: 188, ry: 188 }, neck: [526, 522], waist: 985, eyes: [[423, 364, 50, 33, -0.07], [557, 345, 50, 32, -0.25]], mouth: [509, 434, 42, 30, -0.16], seed: 1.6, motion: { speed: 1.18, yaw: 1.35, nod: 1.3, roll: 1.3 },
     swing: [
-      { root: [372, 330], tip: [372, 515], width: 42, stiff: 48, damp: 4, max: 13, gain: 1, idle: 1.4 },
-      { root: [652, 330], tip: [652, 515], width: 38, stiff: 52, damp: 4.2, max: 13, gain: 1, idle: 1.4 },
-      { root: [484, 230], tip: [496, 362], width: 24, stiff: 95, damp: 8, max: 4, gain: 0.3, idle: 0.5 },
-      { root: [426, 420], tip: [426, 458], width: 16, stiff: 60, damp: 3, max: 10, gain: 0.7, idle: 0.5, wind: 0.3 },
-      { root: [608, 397], tip: [609, 436], width: 16, stiff: 60, damp: 3, max: 10, gain: 0.7, idle: 0.5, wind: 0.3 },
-      { root: [616, 1030], tip: [626, 1168], width: 26, stiff: 34, damp: 3, max: 9, on: 'body', idle: 1.2 },
-      { root: [320, 1180], tip: [230, 1536], width: 110, stiff: 26, damp: 4.5, max: 9, on: 'body', idle: 1.6 },
-      { root: [650, 1180], tip: [740, 1536], width: 110, stiff: 24, damp: 4.5, max: 9, on: 'body', idle: 1.6 },
+      { root: [352, 330], tip: [376, 512], width: 46, stiff: 48, damp: 4, max: 13, gain: 1, idle: 1.4 },
+      { root: [668, 320], tip: [652, 492], width: 44, stiff: 52, damp: 4.2, max: 13, gain: 1, idle: 1.4 },
+      { root: [452, 236], tip: [494, 368], width: 24, stiff: 95, damp: 8, max: 4, gain: 0.3, idle: 0.5 },
+      { root: [440, 180], tip: [462, 82], width: 52, stiff: 34, damp: 2.4, max: 15, gain: 1, idle: 2 },
+      { root: [427, 432], tip: [428, 464], width: 15, stiff: 60, damp: 3, max: 10, gain: 0.7, idle: 0.5, wind: 0.3 },
+      { root: [604, 408], tip: [605, 442], width: 15, stiff: 60, damp: 3, max: 10, gain: 0.7, idle: 0.5, wind: 0.3 },
+      { root: [440, 860], tip: [427, 1170], width: 26, stiff: 26, damp: 3, max: 7, on: 'body', idle: 1.2 },
+      { root: [655, 900], tip: [674, 1235], width: 26, stiff: 24, damp: 3, max: 8, on: 'body', idle: 1.2 },
+      { root: [612, 1020], tip: [627, 1168], width: 24, stiff: 34, damp: 3, max: 9, on: 'body', idle: 1.2 },
+      { root: [210, 1200], tip: [140, 1536], width: 110, stiff: 26, damp: 4.5, max: 9, on: 'body', idle: 1.6 },
+      { root: [720, 1200], tip: [810, 1536], width: 110, stiff: 24, damp: 4.5, max: 9, on: 'body', idle: 1.6 },
     ],
   } };
-  CHARS.sumian.art = { base: 'assets/sumian/', cx: 515, eyeY: 272, unit: 0.79, instead, rig: {
+  CHARS.sumian.art = { base: 'assets/sumian/', cx: 504, eyeY: 292, unit: 0.81, instead, rig: {
     size: 1024,
-    face: { cx: 515, cy: 240, rx: 175, ry: 190 }, neck: [522, 440], waist: 900, eyes: [[458, 276, 37, 18, -0.08], [573, 269, 37, 18, -0.08]], mouth: [523, 359, 60, 38, -0.06], seed: 2.2, motion: { speed: 0.85, yaw: 0.5, nod: 0.6, roll: 0.45, breath: 0.85 },
+    face: { cx: 508, cy: 240, rx: 178, ry: 190 }, neck: [522, 440], waist: 900, eyes: [[434, 298, 48, 26, -0.06], [553, 282, 50, 26, -0.18]], mouth: [514, 368, 40, 26, -0.13], seed: 2.2, motion: { speed: 0.85, yaw: 0.5, nod: 0.6, roll: 0.45, breath: 0.85 },
     swing: [
-      { root: [405, 480], tip: [430, 1040], width: 62, stiff: 22, damp: 4, max: 9, gain: 0.7, on: 'body', idle: 0.8 },
-      { root: [622, 270], tip: [616, 408], width: 20, stiff: 60, damp: 4.5, max: 8, gain: 0.8, idle: 1 },
-      { root: [420, 300], tip: [428, 418], width: 14, stiff: 66, damp: 4.8, max: 6, gain: 0.7, idle: 0.8 },
-      { root: [528, 500], tip: [528, 636], width: 26, stiff: 50, damp: 5, max: 4, on: 'body', idle: 0.6 },
-      { root: [600, 500], tip: [600, 636], width: 26, stiff: 46, damp: 5, max: 4, on: 'body', idle: 0.6 },
+      { root: [642, 440], tip: [664, 985], width: 50, stiff: 22, damp: 4, max: 10, gain: 0.7, on: 'body', idle: 0.8 },
+      { root: [386, 300], tip: [412, 474], width: 30, stiff: 56, damp: 4.4, max: 9, gain: 0.8, idle: 1 },
+      { root: [590, 300], tip: [584, 446], width: 18, stiff: 64, damp: 4.8, max: 6, gain: 0.7, idle: 0.8 },
+      { root: [356, 248], tip: [354, 368], width: 22, stiff: 44, damp: 3.6, max: 9, gain: 0.8, idle: 1 },
+      { root: [650, 246], tip: [656, 372], width: 24, stiff: 42, damp: 3.6, max: 9, gain: 0.8, idle: 1 },
+      { root: [528, 512], tip: [524, 640], width: 22, stiff: 50, damp: 5, max: 4, on: 'body', idle: 0.6 },
+      { root: [576, 512], tip: [596, 640], width: 22, stiff: 46, damp: 5, max: 4, on: 'body', idle: 0.6 },
       { root: [270, 1130], tip: [180, 1536], width: 120, stiff: 24, damp: 5, max: 7, on: 'body', idle: 1.2 },
       { root: [730, 1130], tip: [810, 1536], width: 120, stiff: 22, damp: 5, max: 7, on: 'body', idle: 1.2 },
     ],

@@ -2,7 +2,8 @@
  * 转头、点头、呼吸由连续曲线驱动；发丝、耳环、衣摆是弹簧，跟着头和身体的运动滞后摆动。
  * 眼睛和嘴用差分图按区域替换。坐标都以原图像素为准，立绘参数在 js/art.js，CG 参数在 js/cg-art.js：
  *   size: 坐标所依据的原图宽度，图片放大后坐标不用改；cast: 一张画里有多个人时，每人一份参数，最多三人
- *   eyes: [[中心x, 中心y, 半宽, 半高, 倾斜弧度], ...]，避开眉毛；mouth: [x, y, 宽, 高] 或同眼睛的五个数 */
+ *   eyes: [[中心x, 中心y, 半宽, 半高, 倾斜弧度], ...]，避开眉毛；mouth: [x, y, 宽, 高] 或同眼睛的五个数
+ *   fore: [[中心x, 中心y, 半宽, 半高], ...]，CG 里离镜头最近的东西，推镜头时比人物长得更快 */
 (function () {
   'use strict';
   const NX = 44, NY = 66, SPILL = 24, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), smooth = (a, b, v) => { const k = clamp((v - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
@@ -26,7 +27,7 @@
     vec2 q = local(r, a); float soft = max(1.5, r.w * 0.11), up = upper(r, q, l), lo = mix(r.w * 1.3, r.w * 0.35, smoothstep(0.5, 1.0, l));
     return area(r, a, 0.8) * (1.0 - smoothstep(up - soft, up + soft, q.y) * (1.0 - smoothstep(lo - soft, lo + soft, q.y)) * (1.0 - smoothstep(0.82, 0.96, l)));
   }
-  float lash(vec4 r, float a, float l) { vec2 q = local(r, a); float x = q.x / max(r.z, 1.0); return area(r, a, 0.8) * (1.0 - smoothstep(0.0, max(2.2, r.w * 0.17), abs(q.y - upper(r, q, l)))) * smoothstep(0.3, 0.45, l) * (1.0 - smoothstep(0.7, 0.9, l)) * max(0.0, 1.0 - x * x * 1.3); }
+  float lash(vec4 r, float a, float l) { vec2 q = local(r, a); float x = q.x / max(r.z, 1.0); return area(r, a, 0.8) * (1.0 - smoothstep(0.0, max(2.2, min(r.w * 0.17, r.z * 0.1)), abs(q.y - upper(r, q, l)))) * smoothstep(0.3, 0.45, l) * (1.0 - smoothstep(0.7, 0.9, l)) * max(0.0, 1.0 - x * x * 1.3); }
   // 口型在合拢、半开、张开之间快速过渡，不停留在两张图重叠的状态
   void main() {
     vec4 c = tex(face); // 换表情：眼睛趁眼皮合着的时候先换好，嘴换得干脆，其余部分慢慢过渡
@@ -41,9 +42,9 @@
   // 各表情的头部姿态：转头、点头、歪头（弧度）
   const HEAD = {
     shy: [-0.55, 0.5, -0.03], surprise: [0, -0.5, 0], sad: [-0.3, 0.7, -0.02], tease: [0.4, -0.15, 0.03], laugh: [0.1, -0.35, 0.025], tender: [0.15, 0.3, 0.02], serious: [0, 0.1, 0], closed: [0, 0.35, 0.01],
-    pout: [-0.6, 0.1, -0.025], jito: [0.25, 0.25, 0.02], dizzy: [0, 0.2, 0], dot: [0, -0.1, 0], bliss: [0.1, -0.25, 0.03], proud: [0.4, -0.55, 0.025], panic: [0, 0.15, 0], teary: [-0.15, 0.45, -0.02],
+    pout: [-0.6, 0.1, -0.025], sulk: [-0.5, 0.15, -0.03], jito: [0.25, 0.25, 0.02], dizzy: [0, 0.2, 0], dot: [0, -0.1, 0], bliss: [0.1, -0.25, 0.03], proud: [0.4, -0.55, 0.025], panic: [0, 0.15, 0], teary: [-0.15, 0.45, -0.02],
   };
-  const NO_BLINK = 'closed laugh surprise dizzy dot bliss panic', NO_TALK = 'laugh dizzy dot bliss panic pout';
+  const NO_BLINK = 'closed laugh surprise dizzy dot bliss panic', NO_TALK = 'laugh dizzy dot bliss panic pout sulk';
 
   let gl, cv, prog, U = {}, vbo, count, failed = false, view = [1280, 720, 1];
   const textures = new Map(), states = {};
@@ -74,6 +75,11 @@
 
   // 网格线的位置。CG 的最外圈放到画面以外，那里取到的是边缘像素，头发动起来时四边不会露空
   const line = (i, n, size, scene) => (scene && i === 0 ? -SPILL : scene && i === n ? size + SPILL : i / n * size);
+  // 离镜头多近：背景 0，人物 1，R.fore 里的前景（伸过来的手、手帕、围巾）更近，[中心x, 中心y, 半宽, 半高]
+  function depth(R, x, y, r) {
+    const F = R.face, [nx, ny] = R.neck, body = 1 - smooth(0.8, 1.3, Math.hypot((x - nx) / (F.rx * 2.3), (y - ny - F.ry * 1.1) / (F.ry * 1.25)));
+    return Math.max(1 - smooth(1.15, 1.75, r), body) + (R.fore || []).reduce((m, f) => Math.max(m, 1 - smooth(0.5, 1.15, Math.hypot((x - f[0]) / f[2], (y - f[1]) / f[3]))), 0) * 1.3;
+  }
   // 每个顶点受哪些部件影响，只在载入时算一次。CG（R.scene）里人物和背景在同一张画上，影响范围收在人物附近
   function weights(R, w, h) {
     const V = [], F = R.face, tall = R.waist - R.neck[1], B = R.body || [R.neck[0], R.neck[1] + tall * 0.45, F.rx * 1.7, tall * 0.8];
@@ -84,7 +90,7 @@
         const dx = s.tip[0] - s.root[0], dy = s.tip[1] - s.root[1], L2 = dx * dx + dy * dy, u = ((x - s.root[0]) * dx + (y - s.root[1]) * dy) / L2, cu = clamp(u, 0, 1);
         const d = Math.hypot(x - s.root[0] - dx * cu, y - s.root[1] - dy * cu) / s.width; return u <= 0 ? 0 : Math.pow(cu, 1.6) * Math.exp(-d * d);
       });
-      V.push({ head: (1 - smooth(R.neck[1] - reach, R.neck[1] + reach, y)) * nearHead, depth: Math.sqrt(Math.max(0, 1 - r * r)), chest: smooth(R.neck[1] - 10, R.neck[1] + tall * 0.29, y) * (1 - smooth(R.neck[1] + tall * 0.58, R.waist, y)) * nearBody, swing });
+      V.push({ near: R.scene ? depth(R, x, y, r) : 0, head: (1 - smooth(R.neck[1] - reach, R.neck[1] + reach, y)) * nearHead, depth: Math.sqrt(Math.max(0, 1 - r * r)), chest: smooth(R.neck[1] - 10, R.neck[1] + tall * 0.29, y) * (1 - smooth(R.neck[1] + tall * 0.58, R.waist, y)) * nearBody, swing });
     }
     return V;
   }
@@ -122,6 +128,8 @@
     if (S.face !== imgs.face) { S.from = S.face; S.face = imgs.face; S.at = t; }
     const D = S.data; for (let j = 0, n = 0; j <= NY; j++) for (let i = 0; i <= NX; i++) { const x = line(i, NX, w, R.scene), y = line(j, NY, h, R.scene); D[n++] = x; D[n++] = y; D[n++] = x / w; D[n++] = y / h; }
     cast.forEach((r, k) => { const A = S.cast[k]; step(A, r, r.who ? { ...P, talk: P.speaker === r.who ? 1 : 0 } : P, t); bend(A, r, D, w, h); });
+    // 推镜头时近处长得更快、晃动时近处移得更多，一张画也有前后层次。P.dolly 是 { x, y, k, sx, sy }：视线中心、推近程度、镜头晃动
+    if (P.dolly && R.scene) { const { x, y, k, sx, sy } = P.dolly; for (let n = 0, i = 0; n < D.length; n += 4, i++) { let d = 0; for (const A of S.cast) d = Math.max(d, A.V[i].near); D[n] += ((D[n] - x) * k + sx) * d; D[n + 1] += ((D[n + 1] - y) * k + sy) * d; } }
     for (let n = 0; n < D.length; n += 4) { D[n] = place.x + D[n] * place.u; D[n + 1] = place.y + D[n + 1] * place.u; }
     gl.viewport(0, 0, cv.width, cv.height); gl.clear(gl.COLOR_BUFFER_BIT); gl.bufferData(gl.ARRAY_BUFFER, D, gl.DYNAMIC_DRAW);
     const list = [S.from, S.face, imgs.shut, imgs.half, imgs.open]; gl.activeTexture(gl.TEXTURE7); list.forEach(texture); list.forEach((im, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, texture(im)); });
