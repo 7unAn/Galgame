@@ -229,7 +229,9 @@ def read_table(path, known):
                 if len(part) >= 4 and known(stem(part[0].strip())):  # GPT-SoVITS：路径|说话人|语言|文字
                     rows.append({'file': part[0].strip(), 'speaker': part[1].strip(), 'text': '|'.join(part[3:])}); continue
                 if 2 <= len(part) <= 3 and known(stem(part[0].strip())):  # LJSpeech：编号|文字|规范化文字
-                    rows.append({'file': part[0].strip(), 'text': part[1]}); continue
+                    # JVNV 是 编号|感叹词|整句，录音念的是整句
+                    whole = part[2].strip() if len(part) > 2 else ''
+                    rows.append({'file': part[0].strip(), 'text': whole if part[1].strip() in whole and len(whole) > len(part[1].strip()) else part[1]}); continue
                 if last and re.match(r'^\s+text_level2\s*:', x):  # JSUT 标注的 yaml
                     rows.append({'file': last, 'text': x.split(':', 1)[1]}); continue
                 for sep in (':', '：', '\t', ',', None):
@@ -264,6 +266,12 @@ EMOTIONS = [
 NAMES = {'normal': '平静', 'happy': '开心', 'sad': '难过', 'angry': '生气', 'surprise': '惊讶', 'fear': '不安', 'whisper': '小声', 'disgust': '嫌弃'}
 GENERIC = re.compile(r'^(wavs?|audios?|voices?|sounds?|data(set)?|corpus|clips?|files?|raw|sliced?|slicer_opt|denoise(_opt)?|reference_audios?|refer(ence)?_?audios?|refs?|参考音频|音频|音声|train|test|val(id)?|dev|regular|phrase|recitation|emotion|parallel\d*|nonpara\d*|falset\d*|whisper\d*|wav\d+khz\w*|\d+khz\w*|\d+k|basic5000|utparaphrase512|onomatopee300|countersuffix26|loanword128|voiceactress100|travel1000|precedent130|repeat500|\d+)$', re.I)
 MINOR = re.compile(r'loli|shota|ロリ|ショタ|幼女|幼児|児童|子供|子ども|女児|男児|小学生|中学生|高校生|女子高|儿童|小孩|萝莉|正太|少年音|\b(child(ren)?|kids?|schoolgirl)\b', re.I)
+
+
+def sex_of(name):
+    """没有性别表时，从 F1、M02、female_a 这类名字里看。"""
+    m = re.match(r'^([FM])[-_]?\d{1,3}$', name) or re.search(r'(?<![a-z])(f)emale(?![a-z])|(?<![a-z])(m)ale(?![a-z])', name, re.I)
+    return next(g for g in m.groups() if g).upper() if m else 'F' if re.search('女', name) else 'M' if re.search('男', name) else ''
 
 
 def emotion_of(*parts):
@@ -432,7 +440,7 @@ def scan(root, name, progress=lambda s: None):
         for i in calm[::max(1, len(calm) // 4)][:4]:
             try:
                 pitch.append(audio.measure(sounds[i])['f0'])
-            except (RuntimeError, subprocess.TimeoutExpired):
+            except Exception:  # 个别文件坏了，不影响整个库
                 pass
         pitch = sorted(x for x in pitch if x)
         moods = {}
@@ -440,7 +448,7 @@ def scan(root, name, progress=lambda s: None):
             moods[clips[i]['e'] or 'normal'] = moods.get(clips[i]['e'] or 'normal', 0) + 1
         speakers.append({'name': who, 'clips': len(ids), 'text': sum(bool(clips[i]['t']) for i in ids), 'usable': sum(bool(clips[i]['t']) for i in usable),
                          'minutes': round(sum(clips[i]['d'] for i in ids) / 60, 1), 'moods': moods, 'f0': pitch[len(pitch) // 2] if pitch else 0,
-                         'sex': sex.get(who, ''), 'minor': bool(MINOR.search(who)) or bool(MINOR.search(name) and len(people) == 1)})
+                         'sex': sex.get(who) or sex_of(who), 'minor': bool(MINOR.search(who)) or bool(MINOR.search(name) and len(people) == 1)})
 
     found = []
     for n, p in enumerate(models[:60], 1):

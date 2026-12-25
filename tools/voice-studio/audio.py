@@ -86,7 +86,9 @@ def measure(path):
         best = max(c[1:-1])
         if best < 0.6:
             continue
-        k = next(j for j in range(1, len(c) - 1) if c[j] >= best * 0.9 and c[j] >= c[j - 1] and c[j] >= c[j + 1])
+        k = next((j for j in range(1, len(c) - 1) if c[j] >= best * 0.9 and c[j] >= c[j - 1] and c[j] >= c[j + 1]), None)
+        if k is None:  # 最高点贴着范围边缘，量不准，跳过这一帧
+            continue
         a, b, d = c[k - 1], c[k], c[k + 1]; den = a - 2 * b + d
         pitch.append(rate / (k + 17 + (0.5 * (a - d) / den if den else 0)))
     pitch.sort()

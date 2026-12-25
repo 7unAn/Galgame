@@ -77,7 +77,7 @@
 3. **生成**：先每人试两句，再生成全部台词。单句可以改念法、改语气、重录；中途停下，下次接着做
 4. **一键替换**：写入 `assets/voice/` 和 `env.js`，口型一起更新。替换前自动备份，在“设置”里能换回
 
-需要 Python 3.9 以上、ffmpeg 和装好的 [GPT-SoVITS](https://github.com/RVC-Boss/GPT-SoVITS)（默认找游戏文件夹旁边的 `tools/gpt-sovits/`，也可以在“设置”里填）。工具只听 127.0.0.1，数据都在 `assets/voice/studio/`，不会提交到仓库，也不会删除任何文件。别人训练的权重先经过检查，带可执行代码的不加载。只用声音本人公开授权、允许语音合成的声音库。
+需要 Python 3.9 以上、ffmpeg 和装好的 [GPT-SoVITS](https://github.com/RVC-Boss/GPT-SoVITS)（默认找游戏文件夹旁边的 `tools/gpt-sovits/`，也可以在“设置”里填）。界面只听 127.0.0.1，生成时直接调用 GPT-SoVITS，不另开端口，也不用装它的网页部分；数据都在 `assets/voice/studio/`，不会提交到仓库，也不会删除任何文件。别人训练的权重先经过检查，带可执行代码的不加载。只用声音本人公开授权、允许语音合成的声音库。
 
 测试：`python3 tests/test_voice_studio.py`
 

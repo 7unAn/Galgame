@@ -1,20 +1,20 @@
-"""启动并调用本机的 GPT-SoVITS。只用它自带的 api_v2.py，只听 127.0.0.1，不改它文件夹里的任何东西。"""
-import atexit, glob, json, os, pathlib, re, socket, subprocess, time, urllib.error, urllib.parse, urllib.request
+"""启动并调用本机的 GPT-SoVITS：用它自己的 Python 跑 worker.py，经标准输入输出通信，不开端口，也不改它文件夹里的任何东西。"""
+import atexit, glob, json, os, pathlib, queue, re, subprocess, threading, time
 
-LOCAL = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+CORE = 'GPT_SoVITS/TTS_infer_pack/TTS.py'
 
 
 def find(game, custom=''):
-    """返回 (api_v2.py 所在文件夹, python)。找不到的那一项是 None。"""
+    """返回 (GPT-SoVITS 的代码文件夹, python)。找不到的那一项是 None。"""
     game = pathlib.Path(game)
     places = [pathlib.Path(custom).expanduser()] if custom else [game.parent / 'tools' / 'gpt-sovits', game / 'tools' / 'gpt-sovits', game.parent / 'GPT-SoVITS', pathlib.Path.home() / 'GPT-SoVITS']
     for top in places:
         if top.is_file():
             top = top.parent
         for depth in ('', '*/', '*/*/'):
-            hit = sorted(glob.glob(os.path.join(glob.escape(str(top)), depth + 'api_v2.py')))
+            hit = sorted(glob.glob(os.path.join(glob.escape(str(top)), depth + CORE)))
             if hit:
-                home = pathlib.Path(hit[0]).parent
+                home = pathlib.Path(hit[0]).parents[2]
                 return home, python_for(home, top)
     return None, None
 
@@ -50,68 +50,82 @@ def base_config(home):
 
 class Engine:
     def __init__(self, work):
-        self.work, self.proc, self.port, self.model, self.home = pathlib.Path(work), None, 0, None, None
+        self.work, self.proc, self.answers, self.model = pathlib.Path(work), None, None, None
         atexit.register(self.stop)
 
     def running(self):
         return bool(self.proc and self.proc.poll() is None)
 
     def stop(self):
-        if self.running():
-            self.proc.terminate()
+        proc, self.proc = self.proc, None
+        if proc and proc.poll() is None:
+            proc.terminate()
             try:
-                self.proc.wait(10)
+                proc.wait(10)
             except subprocess.TimeoutExpired:
-                self.proc.kill()
-        self.proc = None
+                proc.kill(); proc.wait()
+        if proc:
+            proc.stdin.close()
 
     def start(self, home, python, cancelled=lambda: False):
         self.stop(); self.work.mkdir(parents=True, exist_ok=True)
-        # api_v2.py 换模型时会改写自己的配置，所以给它一份副本
+        # GPT-SoVITS 换模型时会改写配置文件，所以给它一份副本
         copy = self.work / 'tts_infer.yaml'; copy.write_text(base_config(home), 'utf8')
-        with socket.socket() as s:
-            s.bind(('127.0.0.1', 0)); self.port = s.getsockname()[1]
-        env = {**os.environ, 'PYTHONUNBUFFERED': '1', 'PYTORCH_ENABLE_MPS_FALLBACK': '1', 'no_proxy': '127.0.0.1,localhost'}
+        env = {**os.environ, 'PYTHONUNBUFFERED': '1', 'PYTHONDONTWRITEBYTECODE': '1', 'PYTHONIOENCODING': 'utf8', 'PYTORCH_ENABLE_MPS_FALLBACK': '1'}
         env['PATH'] = os.pathsep.join([str(pathlib.Path(python).parent), env.get('PATH', ''), '/opt/homebrew/bin', '/usr/local/bin'])
+        command = [str(python), str(pathlib.Path(__file__).with_name('worker.py')), str(home), str(copy)]
+        setup = next((p for p in (pathlib.Path(home) / 'env.sh', pathlib.Path(home).parent / 'env.sh') if p.is_file()), None)
+        if setup:  # 安装时写的环境变量（缓存位置等）；exec 保证停下时停的就是模型进程本身
+            command = ['/bin/bash', '-c', 'source "$0" >&2; exec "$@"', str(setup)] + command
         with open(self.work / 'engine.log', 'wb') as log:
-            command = [str(python), 'api_v2.py', '-a', '127.0.0.1', '-p', str(self.port), '-c', str(copy)]
-            setup = next((p for p in (pathlib.Path(home) / 'env.sh', pathlib.Path(home).parent / 'env.sh') if p.is_file()), None)
-            if setup:  # 安装时写的环境变量（缓存位置、只用 CPU 等）
-                command = ['/bin/bash', '-c', 'source "$0" && cd "$1" && shift && exec "$@"', str(setup), str(home)] + command
-            self.proc = subprocess.Popen(command, cwd=str(home), env=env, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT)
-        self.model, self.home, until = None, home, time.time() + 600
+            self.proc = subprocess.Popen(command, cwd=str(home), env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=log)
+        self.model, self.answers = None, queue.Queue()
+        threading.Thread(target=self._listen, args=(self.proc, self.answers), daemon=True).start()
+        try:
+            self._answer(600, cancelled)
+        except InterruptedError:
+            self.stop(); raise
+        except RuntimeError as e:
+            self.stop(); raise RuntimeError(f'GPT-SoVITS 没能启动：{e}')
+
+    @staticmethod
+    def _listen(proc, answers):
+        for line in proc.stdout:
+            try:
+                answers.put(json.loads(line))
+            except ValueError:
+                pass
+        proc.stdout.close(); answers.put(None)
+
+    def _answer(self, seconds, cancelled=lambda: False):
+        until = time.time() + seconds
         while time.time() < until:
             if cancelled():
-                self.stop(); raise InterruptedError
-            if not self.running():
-                raise RuntimeError('GPT-SoVITS 没能启动：' + self.tail())
+                raise InterruptedError
             try:
-                socket.create_connection(('127.0.0.1', self.port), 1).close(); return
-            except OSError:
-                time.sleep(0.5)
-        self.stop(); raise RuntimeError('GPT-SoVITS 十分钟还没启动好：' + self.tail())
+                got = self.answers.get(timeout=0.3)
+            except queue.Empty:
+                continue
+            if got is None:
+                raise RuntimeError('进程意外退出，' + self.tail())
+            if got.get('error'):
+                raise RuntimeError(got['error'][:300])
+            return got
+        self.stop(); raise RuntimeError('等太久没有回应，' + self.tail())
 
     def tail(self):
         try:
             lines = [x.strip() for x in (self.work / 'engine.log').read_text('utf8', 'replace').splitlines() if x.strip()]
-            return lines[-1][:300] if lines else '没有任何输出'
+            return '日志最后一行：' + lines[-1][:300] if lines else '没有任何日志'
         except OSError:
             return '没有日志'
 
-    def _call(self, path, body=None, timeout=600):
-        req = urllib.request.Request(f'http://127.0.0.1:{self.port}{path}', data=json.dumps(body).encode() if body is not None else None, headers={'Content-Type': 'application/json'})
+    def _ask(self, job, seconds):
         try:
-            with LOCAL.open(req, timeout=timeout) as r:
-                return r.read()
-        except urllib.error.HTTPError as e:
-            raw = e.read().decode('utf8', 'replace')
-            try:
-                d = json.loads(raw); raw = str(d.get('Exception') or d.get('message') or d.get('detail') or raw)
-            except (ValueError, AttributeError):
-                pass
-            raise RuntimeError('GPT-SoVITS 报错：' + raw[:300])
-        except OSError as e:
-            raise RuntimeError(f'GPT-SoVITS 没有回应：{e}；{self.tail()}')
+            self.proc.stdin.write((json.dumps(job, ensure_ascii=False) + '\n').encode()); self.proc.stdin.flush()
+        except (OSError, AttributeError):
+            raise RuntimeError('GPT-SoVITS 已经退出，' + self.tail())
+        return self._answer(seconds)
 
     def use(self, model, home, python, cancelled):
         """model 是 None（基础模型）或 (gpt 权重路径, sovits 权重路径)。"""
@@ -120,16 +134,11 @@ class Engine:
         if not self.running() or not model:
             self.start(home, python, cancelled)
         if model:
-            self.model = None
-            # 先换 SoVITS：它决定模型版本，GPT 权重要跟着它
-            self._call('/set_sovits_weights?' + urllib.parse.urlencode({'weights_path': model[1]}))
-            self._call('/set_gpt_weights?' + urllib.parse.urlencode({'weights_path': model[0]}))
+            self.model = None; self._ask({'op': 'use', 'gpt': str(model[0]), 'sovits': str(model[1])}, 600)
         self.model = model or 'base'
 
-    def say(self, text, ref, prompt, lang, aux, seed, opts):
-        data = self._call('/tts', {'text': text, 'text_lang': 'all_ja', 'ref_audio_path': str(ref), 'aux_ref_audio_paths': [str(a) for a in aux], 'prompt_text': prompt,
-                                   'prompt_lang': {'ja': 'all_ja', 'zh': 'all_zh', 'ko': 'all_ko'}.get(lang, lang), 'text_split_method': 'cut5' if len(text) > 60 else 'cut0', 'batch_size': 1, 'media_type': 'wav',
-                                   'streaming_mode': False, 'parallel_infer': False, 'seed': seed, 'top_k': 15, 'top_p': 1, 'temperature': opts.get('temperature', 1), 'speed_factor': opts.get('speed', 1), 'repetition_penalty': 1.35})
-        if data[:4] != b'RIFF':
-            raise RuntimeError('GPT-SoVITS 没有返回声音')
-        return data
+    def say(self, out, text, ref, prompt, lang, aux, seed, opts):
+        self._ask({'op': 'say', 'out': str(out), 'input': {
+            'text': text, 'text_lang': 'all_ja', 'ref_audio_path': str(ref), 'aux_ref_audio_paths': [str(a) for a in aux], 'prompt_text': prompt, 'prompt_lang': {'ja': 'all_ja', 'zh': 'all_zh', 'ko': 'all_ko'}.get(lang, lang),
+            'text_split_method': 'cut5' if len(text) > 60 else 'cut0', 'batch_size': 1, 'return_fragment': False, 'parallel_infer': False, 'seed': seed, 'top_k': 15, 'top_p': 1,
+            'temperature': opts.get('temperature', 1), 'speed_factor': opts.get('speed', 1), 'repetition_penalty': 1.35}}, 600)

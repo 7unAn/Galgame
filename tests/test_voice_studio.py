@@ -7,24 +7,23 @@ sys.path.insert(0, str(ROOT / 'tools' / 'voice-studio'))
 sys.dont_write_bytecode = True
 import app, audio, library, studio, weights
 
-FAKE_API = r'''
-import argparse, io, json, math, array, wave, sys
-from http.server import BaseHTTPRequestHandler, HTTPServer
-from urllib.parse import urlsplit, parse_qs
-a = argparse.ArgumentParser(); a.add_argument('-a'); a.add_argument('-p', type=int); a.add_argument('-c'); a = a.parse_args()
-assert a.a == '127.0.0.1'; log = open(a.c + '.calls', 'a')
-class H(BaseHTTPRequestHandler):
-    def log_message(self, *x): pass
-    def send(self, code, body): self.send_response(code); self.send_header('Content-Length', str(len(body))); self.end_headers(); self.wfile.write(body)
-    def do_GET(self): log.write(self.path + '\n'); log.flush(); self.send(200, b'{"message": "success"}')
-    def do_POST(self):
-        b = json.loads(self.rfile.read(int(self.headers['Content-Length']))); log.write(json.dumps(b, ensure_ascii=False) + '\n'); log.flush()
+FAKE_TTS = r'''
+import array, json, math, wave
+print('GPT-SoVITS 自己的日志，不能混进回答里')
+class TTS_Config:
+    def __init__(self, path): self.path = path; assert 'v2ProPlus' in open(path, encoding='utf8').read()
+class TTS:
+    def __init__(self, config): self.log = open(config.path + '.calls', 'a', encoding='utf8')
+    def note(self, x): self.log.write(json.dumps(x, ensure_ascii=False) + '\n'); self.log.flush()
+    def init_vits_weights(self, p): self.note(['sovits', p])
+    def init_t2s_weights(self, p): self.note(['gpt', p])
+    def run(self, b):
+        print('推理中'); self.note(b)
         with wave.open(b['ref_audio_path']) as w: d = w.getnframes() / w.getframerate()
-        if not 3 <= d <= 10 or not b['prompt_text']: return self.send(400, json.dumps({'message': 'tts failed', 'Exception': 'ref must be 3-10 s'}).encode())
-        n = int(32000 * max(0.4, len(b['text']) * 0.15)); f = 240
-        pcm = array.array('h', [0] * 9600 + [int(9000 * math.sin(6.2832 * f * i / 32000) * (0.6 + 0.4 * math.sin(i / 1500))) for i in range(n)] + [0] * 12800)
-        o = io.BytesIO(); w = wave.open(o, 'wb'); w.setnchannels(1); w.setsampwidth(2); w.setframerate(32000); w.writeframes(pcm.tobytes()); w.close(); self.send(200, o.getvalue())
-HTTPServer((a.a, a.p), H).serve_forever()
+        if not 3 <= d <= 10 or not b['prompt_text']: raise ValueError('ref must be 3-10 s')
+        if 'こわれる' in b['text']: raise OSError('boom')
+        n = int(32000 * max(0.4, len(b['text']) * 0.15))
+        yield 32000, array.array('h', [0] * 9600 + [int(9000 * math.sin(6.2832 * 240 * i / 32000) * (0.6 + 0.4 * math.sin(i / 1500))) for i in range(n)] + [0] * 12800)
 '''
 
 
@@ -61,14 +60,20 @@ class Files(unittest.TestCase):
         for who, f in (('F1', 210), ('F2', 260), ('M1', 120)):
             for mood in ('anger', 'happy'):
                 tone(self.d / 'lib/jvnv_v1' / who / mood / 'regular' / f'{who}_{mood}_regular_01.wav', f, 3.5)
-        (self.d / 'lib/jvnv_v1/transcription.csv').write_text('anger_regular_01|もう、いいかげんにして！\nhappy_regular_01|わあ、すごくうれしい。\n', 'utf8')
+        (self.d / 'lib/jvnv_v1/transcription.csv').write_text('anger_regular_01|もう！|もう！いいかげんにして！\nhappy_regular_01|わあ|わあ、すごくうれしい。\n', 'utf8')
         (self.d / 'lib/readme.md').write_text('This corpus is licensed under CC BY-SA 4.0. クレジットを表記してください', 'utf8')
         info, by, _ = self.scan()
         self.assertEqual([s['name'] for s in info['speakers']], ['F1', 'F2', 'M1'])
         self.assertEqual((by['F1_anger_regular_01']['e'], by['F2_happy_regular_01']['t']), ('angry', 'わあ、すごくうれしい。'))
         for s, f in zip(info['speakers'], (210, 260, 120)):
             self.assertAlmostEqual(s['f0'], f, delta=f * 0.04)
+        self.assertEqual([s['sex'] for s in info['speakers']], ['F', 'F', 'M']); self.assertEqual(library.sex_of('male_01') + library.sex_of('Female') + library.sex_of('Mio'), 'MF')
         self.assertEqual(info['licenses'][0]['tags'], ['CC BY-SA'])
+
+    def test_measure_never_fails(self):  # 噪声、极高和极低的声音都不能让导入中断
+        r = random.Random(1); p = self.d / 'x.wav'
+        for i in range(60):
+            f = r.choice((30, 60, 440, 460, 600, 900)); audio.write_wav(p, array.array('h', [int(6000 * math.sin(f * k / 2546.5) + r.gauss(0, r.choice((1, 900)))) for k in range(8000)]), 16000); audio.measure(p)
 
     def test_jvs(self):  # 每个人的编号相同，文字各放各的
         for who, line in (('jvs001', 'また、東寺のように。'), ('jvs002', 'ニューイングランド風は、牛乳です。')):
@@ -148,7 +153,8 @@ class Flow(unittest.TestCase):
         repo = d / 'tools/gpt-sovits/repo'; (d / 'tools/gpt-sovits/env/bin').mkdir(parents=True); os.symlink(sys.executable, d / 'tools/gpt-sovits/env/bin/python')
         for f in ('s1v3.ckpt', 'v2Pro/s2Gv2ProPlus.pth'):
             p = repo / 'GPT_SoVITS/pretrained_models' / f; p.parent.mkdir(parents=True, exist_ok=True); p.write_bytes(b'')
-        (repo / 'api_v2.py').write_text(FAKE_API, 'utf8')
+        (repo / 'GPT_SoVITS/TTS_infer_pack').mkdir(); (repo / 'GPT_SoVITS/TTS_infer_pack/TTS.py').write_text(FAKE_TTS, 'utf8')
+        (d / 'tools/gpt-sovits/env.sh').write_text('echo setup; export T=1\n')
         cls.lines = json.loads(subprocess.run(['node', ROOT / 'tools/voice-lines.js'], stdout=subprocess.PIPE, check=True).stdout)
         for l in cls.lines:
             l['id'] = pathlib.Path(l['file']).stem
@@ -217,11 +223,19 @@ class Flow(unittest.TestCase):
         one = self.lines[5]; self.post('line', id=one['id'], read='てすとです、よろしくね', mood='sad'); self.post('generate'); self.wait()
         s = self.call('GET', '/api/state'); self.assertEqual({l['id']: l['take']['count'] for l in s['lines'] if l['take']['count'] > 1}, {one['id']: 2}); self.assertEqual(next(l for l in s['lines'] if l['id'] == one['id'])['take']['mood'], 'sad')
         self.post('line', id=one['id'], take=0)
+        # 一句出错不影响其他句；训练好的权重会换上
+        self.post('line', id=one['id'], read='こわれる'); self.post('generate', ids=[one['id']]); self.assertIn('boom', self.wait()['fails'][0]['why']); self.post('line', id=one['id'], read='なおった、よかった'); self.post('generate', ids=[one['id']]); self.assertEqual(self.wait()['fails'], [])
+        self.studio.engine.use(('g.ckpt', 's.pth'), self.studio.sovits, self.studio.python, lambda: False); self.assertIn('["gpt", "g.ckpt"]', (voice / 'studio/engine/tts_infer.yaml.calls').read_text('utf8'))
         # 换回：和替换前一样，原来的录音一个不少
         self.assertEqual(len(s['backups']), 1); self.post('restore', id=s['backups'][0]['id'])
         self.assertEqual(self.studio.env(), {self.old['id']: '0z'}); self.assertEqual({p: p.read_bytes() for p in before if p.suffix == '.mp3'}, {p: b for p, b in before.items() if p.suffix == '.mp3'})
         s = self.call('GET', '/api/state'); self.assertEqual((s['applied'], len(s['backups'])), ({}, 2)); self.post('restore', id=s['backups'][0]['id']); self.assertEqual(len(self.studio.env()), 158)
         again = studio.Studio(self.game); again.set_lines(self.studio.names, self.lines); self.assertTrue(all(l['take'] for l in again.state()['lines']))  # 关掉再打开，进度还在
+        # 声音指导：库里有平静录音时只用它的语速和随机程度，没有时连情绪也用
+        line = next(l for l in self.lines if l['who'] == 'xu' and library.tone_emotions(l['tone']) == ['normal']); again.notes = {line['id']: {'ref_emotion': 'sad', 'speed': 0.9, 'temperature': 0.7}}
+        plan = again.plan(line, {})[0]; self.assertEqual((plan['mood'], plan['speed'], plan['temperature']), ('normal', 0.9, 0.7))
+        c = again.conf['cast']['xu']; cache = {(c['lib'], c['speaker']): {k: v for k, v in again.references(c['lib'], c['speaker']).items() if k != 'normal'}}
+        self.assertEqual(again.plan(line, cache)[0]['mood'], 'sad')
 
 
 if __name__ == '__main__':

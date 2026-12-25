@@ -55,6 +55,9 @@ class Studio:
             if lib:
                 self.libs[lib['id']] = lib
         self.lines, self.names, self.takes = [], {}, {}
+        # 逐句的声音指导（可选）：游戏文件夹旁边的 art/voice-direction.json，写了每句的情绪、语速和随机程度
+        notes = load(self.game.parent / 'art' / 'voice-direction.json', {})
+        self.notes = {x['id']: x for v in (notes.values() if isinstance(notes, dict) else [notes]) if isinstance(v, list) for x in v if isinstance(x, dict) and x.get('id')}
         self.job = {'kind': '', 'state': 'idle', 'text': '', 'done': 0, 'total': 0, 'fails': [], 'left': 0}
         self.stopping, self.measured = False, load(self.home / 'measured.json', {})
         self.engine = Engine(self.home / 'engine')
@@ -383,11 +386,15 @@ class Studio:
         self.work('generate', '正在启动 GPT-SoVITS，第一次要等一两分钟', lambda job: self._generate(job, lines, again, people if apply else None))
 
     def plan(self, line, cache):
-        cast = self.conf['cast'][line['who']]; own = self.conf['lines'].get(line['id'], {})
+        cast = self.conf['cast'][line['who']]; own, note = self.conf['lines'].get(line['id'], {}), self.notes.get(line['id'], {}) if cast['follow'] else {}
         moods = [own['mood'], 'normal'] if own.get('mood') else library.tone_emotions(line['tone']) if cast['follow'] else ['normal']
+        tone, hint = cast.get('tone') or cast, library.emotion_of(note.get('ref_emotion', ''))
+        # 指导里的情绪是给没有平静录音的声音库（JVNV）配的，有平静录音时仍按语气挑
+        if hint and not own.get('mood') and 'normal' not in self._refs(tone['lib'], tone['speaker'], cache):
+            moods = [hint] + moods
         mood, main, mlib, aux, alib = self.pick(cast, moods, cache)
         plan = {'text': self.reading(line), 'mood': mood, 'prompt': ''.join(c['t'] if re.search(r'[。！？!?.]$', c['t']) else c['t'] + '。' for c in main), 'lang': main[0]['l'],
-                'main': [mlib, [c['i'] for c in main]], 'aux': [alib, [c['i'] for c in aux]], 'speed': cast['speed']}
+                'main': [mlib, [c['i'] for c in main]], 'aux': [alib, [c['i'] for c in aux]], 'speed': round(cast['speed'] * float(note.get('speed') or 1), 3), 'temperature': float(note.get('temperature') or 1)}
         return plan, main, aux
 
     def _generate(self, job, lines, again, apply):
@@ -434,7 +441,7 @@ class Studio:
                 if self.stopping:
                     raise InterruptedError
                 seed = start + attempt; raw, out = os.path.join(tmp, f'{attempt}.wav'), os.path.join(tmp, f'{attempt}.mp3')
-                pathlib.Path(raw).write_bytes(self.engine.say(plan['text'], ref, plan['prompt'], plan['lang'], extra, seed, {'speed': plan['speed']}))
+                self.engine.say(raw, plan['text'], ref, plan['prompt'], plan['lang'], extra, seed, {'speed': plan['speed'], 'temperature': plan['temperature']})
                 try:
                     info = audio.finish(raw, out)
                 except RuntimeError:
