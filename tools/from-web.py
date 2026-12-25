@@ -54,21 +54,30 @@ def zone(name, size):
     return mask
 
 
+def soft(a, r):
+    return np.asarray(Image.fromarray(a.clip(0, 255).round().astype('uint8'), 'RGBA').filter(ImageFilter.GaussianBlur(r)), np.float32)
+
+
 def patch(web, big, area):
     """返回（补好的大图，补了多少，平均差多少）；area 以外的地方不比较"""
-    small = flat(big.resize(web.size, Image.LANCZOS))
-    gap = np.abs(small - flat(web)).max(2)
-    if area is not None:
-        gap[np.asarray(area) == 0] = 0
-    # 压缩的噪点又细又散，真正改过的地方是一整片：先抹匀再判断
-    lump = np.asarray(Image.fromarray(gap.clip(0, 255).astype('uint8')).filter(ImageFilter.GaussianBlur(3)), np.float32)
-    mask = Image.fromarray(((lump > 9) * 255).astype('uint8')).filter(ImageFilter.MaxFilter(15))
-    if area is not None:
-        mask = Image.fromarray(np.minimum(np.asarray(mask), np.asarray(area)))
+    a, b = flat(big.resize(web.size, Image.LANCZOS)), flat(web)
+    keep = None if area is None else np.asarray(area) > 0
+    gap = np.abs(a - b).max(2)
+    # 压缩和缩放只会让细纹理差一点点，又细又散：各自抹匀一点再比，剩下连成片的才是真正改过的地方
+    fine = np.abs(soft(a, 1.5) - soft(b, 1.5)).max(2)
+    # 脸红变淡这类改动差得少、面积大，单看大片的颜色
+    broad = np.abs(soft(a, 6) - soft(b, 6)).max(2)
+    if keep is not None:
+        for g in (gap, fine, broad):
+            g[~keep] = 0
+    lump = np.asarray(Image.fromarray(fine.clip(0, 255).astype('uint8')).filter(ImageFilter.GaussianBlur(3)), np.float32)
+    mask = Image.fromarray((((lump > 9) | (broad > 4)) * 255).astype('uint8')).filter(ImageFilter.MaxFilter(15))
+    if keep is not None:
+        mask = Image.fromarray(np.asarray(mask) * keep)
     share = float((np.asarray(mask) > 0).mean())
     if share:
-        soft = mask.filter(ImageFilter.GaussianBlur(4)).resize(big.size, Image.BILINEAR)
-        big = Image.composite(web.resize(big.size, Image.LANCZOS), big, soft)
+        edge = mask.filter(ImageFilter.GaussianBlur(4)).resize(big.size, Image.BILINEAR)
+        big = Image.composite(web.resize(big.size, Image.LANCZOS), big, edge)
     return big, share, float(gap.mean())
 
 
