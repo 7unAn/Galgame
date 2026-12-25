@@ -44,7 +44,7 @@
       c = mix(c, tex(shut), m); c.rgb = mix(c.rgb, vec3(0.17, 0.11, 0.11) * c.a, e * 0.7);
     }
     if (talks > 0.0) for (int i = 0; i < ${CAST}; i++) if (talk[i] > 0.0) {
-      float l = talk[i], g = area(mouths[i], mouthTurn[i], 0.8); if (g <= 0.0) continue;
+      float l = talk[i], g = area(mouths[i], mouthTurn[i], 0.8);
       if (flow.x > 0.0) c = mix(c, lip(open_, mouths[i], mouthTurn[i], vec2(mix(1.2, 1.0, l), mix(flow.x, 1.0, l)), flow.yz), g * smoothstep(0.06, 0.12, l));
       else if (flow.x < 0.0) c = mix(c, tex(open_), g * smoothstep(0.1, 0.3, l));
       else c = mix(c, mix(lip(half_, mouths[i], mouthTurn[i], vec2(1.0, mix(0.85, 1.1, l / 0.6)), vec2(0.56, 0.62)), lip(open_, mouths[i], mouthTurn[i], vec2(1.0, mix(0.75, 1.0, smoothstep(0.55, 0.95, l))), vec2(0.56, 0.62)), smoothstep(0.53, 0.59, l)), g * smoothstep(0.1, 0.19, l));
