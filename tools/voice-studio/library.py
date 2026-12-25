@@ -229,9 +229,9 @@ def read_table(path, known):
                 if len(part) >= 4 and known(stem(part[0].strip())):  # GPT-SoVITS：路径|说话人|语言|文字
                     rows.append({'file': part[0].strip(), 'speaker': part[1].strip(), 'text': '|'.join(part[3:])}); continue
                 if 2 <= len(part) <= 3 and known(stem(part[0].strip())):  # LJSpeech：编号|文字|规范化文字
-                    # JVNV 是 编号|感叹词|整句，录音念的是整句
+                    # JVNV 是 编号|感叹词（没有时写 NA）|整句，录音念的是整句
                     whole = part[2].strip() if len(part) > 2 else ''
-                    rows.append({'file': part[0].strip(), 'text': whole if part[1].strip() in whole and len(whole) > len(part[1].strip()) else part[1]}); continue
+                    rows.append({'file': part[0].strip(), 'text': whole if part[1].strip() in ('', 'NA', '-') or part[1].strip() in whole and len(whole) > len(part[1].strip()) else part[1]}); continue
                 if last and re.match(r'^\s+text_level2\s*:', x):  # JSUT 标注的 yaml
                     rows.append({'file': last, 'text': x.split(':', 1)[1]}); continue
                 for sep in (':', '：', '\t', ',', None):

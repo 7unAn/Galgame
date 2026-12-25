@@ -60,7 +60,7 @@ class Files(unittest.TestCase):
         for who, f in (('F1', 210), ('F2', 260), ('M1', 120)):
             for mood in ('anger', 'happy'):
                 tone(self.d / 'lib/jvnv_v1' / who / mood / 'regular' / f'{who}_{mood}_regular_01.wav', f, 3.5)
-        (self.d / 'lib/jvnv_v1/transcription.csv').write_text('anger_regular_01|もう！|もう！いいかげんにして！\nhappy_regular_01|わあ|わあ、すごくうれしい。\n', 'utf8')
+        (self.d / 'lib/jvnv_v1/transcription.csv').write_text('anger_regular_01|もう！|もう！いいかげんにして！\nhappy_regular_01|NA|わあ、すごくうれしい。\n', 'utf8')
         (self.d / 'lib/readme.md').write_text('This corpus is licensed under CC BY-SA 4.0. クレジットを表記してください', 'utf8')
         info, by, _ = self.scan()
         self.assertEqual([s['name'] for s in info['speakers']], ['F1', 'F2', 'M1'])
@@ -114,6 +114,10 @@ class Files(unittest.TestCase):
         i = zipfile.ZipInfo('x'); i.flag_bits = 0; i.filename = '音声/夜.wav'.encode('cp932').decode('cp437'); self.assertEqual(library.zip_name(i), '音声/夜.wav')
         with self.assertRaises(library.Problem):
             (self.d / 'junk.zip').write_bytes(b'PK\3\4 not a zip'); library.extract(self.d / 'junk.zip', self.d / 'j')
+
+    def test_long_pause(self):
+        beep = [int(6000 * math.sin(i * 0.05)) for i in range(32000)]; raw = self.d / 'p.wav'; audio.write_wav(raw, array.array('h', beep + [0] * 32000 + beep + [0] * 4800 + beep), 32000)
+        info = audio.finish(raw, self.d / 'p.mp3'); self.assertAlmostEqual(info['dur'], 3 + 0.26 + 0.15, delta=0.1); self.assertLess(info['quiet'], 0.17)
 
     def test_weights(self):
         utils = types.ModuleType('utils'); H = type('HParams', (), {'__module__': 'utils'}); H.__qualname__ = 'HParams'; utils.HParams = H; old = sys.modules.get('utils'); sys.modules['utils'] = utils

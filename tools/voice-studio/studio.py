@@ -48,7 +48,7 @@ class Studio:
         self.home = pathlib.Path(home) if home else self.voice / 'studio'
         self.home.mkdir(parents=True, exist_ok=True)
         self.lock = threading.RLock()
-        self.conf = {'cast': {}, 'lines': {}, 'readings': {'白昼': 'ハクチュウ', 'はくちゅう': 'ハクチュウ'}, 'engine': '', **load(self.home / 'settings.json', {})}
+        self.conf = {'cast': {}, 'lines': {}, 'readings': {'白昼': 'ハクチュウ', 'はくちゅう': 'ハクチュウ', 'くろせゆう': 'クロセ・ユウ'}, 'engine': '', **load(self.home / 'settings.json', {})}
         self.libs, self.clips = {}, {}
         for f in sorted((self.home / 'library').glob('*/library.json')):
             lib = load(f, None)
@@ -393,8 +393,9 @@ class Studio:
         if hint and not own.get('mood') and 'normal' not in self._refs(tone['lib'], tone['speaker'], cache):
             moods = [hint] + moods
         mood, main, mlib, aux, alib = self.pick(cast, moods, cache)
+        # post 是后期处理的版本，改了 audio.finish 就加一，下次生成会全部重做
         plan = {'text': self.reading(line), 'mood': mood, 'prompt': ''.join(c['t'] if re.search(r'[。！？!?.]$', c['t']) else c['t'] + '。' for c in main), 'lang': main[0]['l'],
-                'main': [mlib, [c['i'] for c in main]], 'aux': [alib, [c['i'] for c in aux]], 'speed': round(cast['speed'] * float(note.get('speed') or 1), 3), 'temperature': float(note.get('temperature') or 1)}
+                'post': 2, 'main': [mlib, [c['i'] for c in main]], 'aux': [alib, [c['i'] for c in aux]], 'speed': round(cast['speed'] * float(note.get('speed') or 1), 3), 'temperature': float(note.get('temperature') or 1)}
         return plan, main, aux
 
     def _generate(self, job, lines, again, apply):

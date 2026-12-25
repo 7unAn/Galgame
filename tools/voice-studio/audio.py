@@ -126,8 +126,29 @@ def write_wav(out, pcm, rate):
         w.writeframes(data.tobytes())
 
 
+def tighten(pcm, rate, longest=0.26):
+    """句子中间的停顿最多留 longest 秒。停顿太长是合成语音听着不自然的主要原因。"""
+    step = rate // 100; level = [_rms(pcm[i:i + step]) for i in range(0, len(pcm), step)]; quiet = max(level, default=0) * 0.03
+    out, i, keep = array.array('h'), 0, int(longest * 100)
+    while i < len(level):
+        j = i
+        while j < len(level) and level[j] <= quiet:
+            j += 1
+        if j - i > keep:
+            a, b = pcm[i * step:(i + keep // 2) * step], pcm[(j - keep + keep // 2) * step:j * step]
+            n = min(step, len(a), len(b))  # 接口处交叉淡化 10 毫秒，不留咔哒声
+            mix = array.array('h', [int(x * (1 - k / n) + y * k / n) for k, (x, y) in enumerate(zip(a[len(a) - n:], b[:n]))])
+            out.extend(a[:len(a) - n]); out.extend(mix); out.extend(b[n:])
+        else:
+            out.extend(pcm[i * step:j * step])
+        if j < len(level):
+            out.extend(pcm[j * step:(j + 1) * step])
+        i = j + 1
+    return out
+
+
 def finish(raw, out, target=-20.0):
-    """生成的 wav 整理成游戏用的 mp3：去掉头尾空白，响度约 -20 LUFS，不削波，句尾淡出并留 60 毫秒。"""
+    """生成的 wav 整理成游戏用的 mp3：去掉头尾空白，压短中间的长停顿，响度约 -20 LUFS，不削波，句尾淡出并留 60 毫秒。"""
     rate = 44100
     pcm = decode(raw, rate)
     step = rate // 100
@@ -137,6 +158,7 @@ def finish(raw, out, target=-20.0):
         raise RuntimeError('生成出来是空白')
     live = [i for i, v in enumerate(level) if v > max(40, top * 0.012)]
     pcm = pcm[max(0, live[0] - 3) * step:min(len(level), live[-1] + 5) * step]
+    pcm = tighten(pcm, rate)
     seconds = len(pcm) / rate
     trimmed = str(raw) + '.trim.wav'
     write_wav(trimmed, pcm, rate)
