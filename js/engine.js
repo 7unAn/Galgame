@@ -110,6 +110,7 @@
       if (acting && (await acting) === 'stop') { if (token === runId) toTitle(); return; }
     }
   }
+  const steps = () => S.trail.filter(x => x[0] === '!').length; // 走到这一句时选过几次。自由线里同一句会读到好几遍，跳回时靠它认出是哪一遍
   const snapshot = () => JSON.parse(JSON.stringify({ S, log, text: line ? line.full : '', time: Date.now(), edition: EDITION }));
   const voices = {}; for (const o of ops) if (o.ja) voices[o.who + o.text] = GAME.voiceBase + byName[o.who] + '/' + Script.voiceId(byName[o.who], o.ja) + '.mp3';
   // env.js 里登记了配好音的台词；没登记的句子不去读取，方便分批配音
@@ -136,14 +137,14 @@
     const v = voiceOf(o.who, o.text); if (v && !skipping()) Sound.Voice.play(v); else Sound.Voice.stop();
     const id = byName[o.who], ch = S.chars.find(c => c.id === id); if (ch && o.expr) react(ch.expr, o.expr); Script.apply(book, S, o);
     const h = hash(o.who + o.text); line = { who: o.who, full: o.text, shown: 0, acc: 0, wasRead: !!prog.read[h], h };
-    $('#name').textContent = o.who; $('#name').style.color = (GAME.colors || {})[id] || ''; $('#text').textContent = ''; log.push([o.who, o.text, 0, S.pc]); if (log.length > 300) log.shift(); store.set('auto', snapshot());
+    $('#name').textContent = o.who; $('#name').style.color = (GAME.colors || {})[id] || ''; $('#text').textContent = ''; log.push([o.who, o.text, 0, S.pc, steps()]); if (log.length > 300) log.shift(); store.set('auto', snapshot());
   }
   function finish() { line.shown = line.full.length; $('#text').textContent = line.full; $('#mark').className = 'on'; if (!prog.read[line.h]) { prog.read[line.h] = 1; saveProg(); } autoAt = conf.auto + line.full.length * 55; }
   function choose(o) {
     $('#play').classList.remove('acting');
     const lastLog = log[log.length - 1]; if (lastLog) { $('#name').textContent = lastLog[2] ? '' : lastLog[0]; $('#text').textContent = lastLog[1]; }
     waiting = o; skip = false; bar(); store.set('auto', snapshot());
-    $('#choices').replaceChildren(...o.list.map(c => { const b = document.createElement('button'); b.textContent = c.text; b.onclick = e => { e.stopPropagation(); if (waiting !== o) return; Sound.se('click'); log.push(['', c.text, 1, S.pc]); Script.take(book, S, c); run(); }; return b; }));
+    $('#choices').replaceChildren(...o.list.map(c => { const b = document.createElement('button'); b.textContent = c.text; b.onclick = e => { e.stopPropagation(); if (waiting !== o) return; Sound.se('click'); log.push(['', c.text, 1, S.pc, steps()]); Script.take(book, S, c); run(); }; return b; }));
   }
   function advance() {
     if (mode === 'play' && $('#play').classList.contains('clean')) return $('#play').classList.remove('clean'); // 先恢复界面，有选项时也一样
@@ -181,7 +182,7 @@
   }
   function start(label) { stash(); back = null; begin(labels[label]); }
   // 跳回回顾里的第 i 句，或者重新做那次选择。画面按剧本推演到当时；跳之前的进度留一份，可以再回来
-  function rewind(i) { const s = Script.trace(book, log[i][3], S.trail); if (!s) return; back = snapshot(); transition(); land(s, log.slice(0, i)); toast(UNDO); }
+  function rewind(i) { const s = Script.trace(book, log[i][3], S.trail, log[i][4]); if (!s) return; back = snapshot(); transition(); land(s, log.slice(0, i)); toast(UNDO); }
   const UNDO = '已跳回，在回顾的最下面可以回到刚才的进度';
   // 剧本改过以后，旧存档里的行号会对不上，改按台词原文找回最近的位置；找不到时返回 -1
   function locate(d) {
@@ -320,8 +321,9 @@
             ok = await Scenes.freeze(c, job.scene, controller.signal);
           } catch (e) { if (live()) console.warn('流程图绘制失败', n.name, e); }
           if (!live()) return;
-          if (!ok && job.attempt < retry.length) {
-            job.timer = setTimeout(() => { job.timer = null; draw(); }, retry[job.attempt++]);
+          const late = window.Later && !Later.done(); // 图片包还在下载，不算失败，过一会儿再看
+          if (!ok && (late || job.attempt < retry.length)) {
+            job.timer = setTimeout(() => { job.timer = null; draw(); }, retry[Math.min(job.attempt++, retry.length - 1)]);
             continue;
           }
           jobs.delete(n.pc);

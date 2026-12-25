@@ -9,10 +9,10 @@
   // ---------- 地点 ----------
   // xy 是地图上卡片的中心；stand 是一个人在这里时站的位置，不挡住物件；bg 按上午、傍晚、深夜写，null 表示这个时段不开门；looks 是可以点的物件 [x, y, 名称, 标签, 已拿过之后的标签]
   const PLACES = {
-    atelier: { name: '星禾的工作间', stand: 640, xy: [438, 262], bg: [null, 'atelier', 'atelier'], shut: '上午在补觉', looks: [[980, 300, '人台', 'look_trunk'], [70, 60, '星星灯', 'look_lights'], [250, 330, '缝纫机', 'look_sewing', 'look_sewing2', 'it_star']] },
+    atelier: { name: '星禾的工作间', stand: 640, xy: [438, 262], bg: [null, 'atelier', 'atelier'], shut: '上午在补觉', looks: [[980, 300, '人台', 'look_trunk'], [1040, 190, '星星灯', 'look_lights'], [250, 330, '缝纫机', 'look_sewing', 'look_sewing2', 'it_star']] },
     kotatsu: { name: '合租客厅', stand: 1050, xy: [640, 262], bg: [null, 'kotatsu', 'kotatsu'], shut: '上午没有人', looks: [[330, 330, '橘子山', 'look_orange'], [790, 330, '院子', 'look_garden']] },
     bookshop: { name: '夜航书店', stand: 390, xy: [438, 448], bg: [null, null, 'bookshop'], shut: '晚上九点开门', looks: [[720, 440, '铁炉', 'look_stove'], [860, 250, '第三排书架', 'look_shelf', 'look_shelf2', 'it_pen']] },
-    cafe: { name: '喫茶「白昼」', stand: 680, xy: [640, 448], bg: ['cafe_day', 'cafe', 'cafe'], looks: [[245, 270, '虹吸壶', 'look_siphon'], [200, 60, '彩色玻璃灯', 'look_glass'], [1090, 420, '靠窗的座位', 'look_seat']] },
+    cafe: { name: '喫茶「白昼」', stand: 680, xy: [640, 448], bg: ['cafe_day', 'cafe', 'cafe'], looks: [[245, 270, '虹吸壶', 'look_siphon'], [352, 128, '彩色玻璃灯', 'look_glass'], [1090, 420, '靠窗的座位', 'look_seat']] },
     street: { name: '书店街', stand: 950, xy: [900, 470], bg: [null, 'street', 'street'], shut: '上午在扫雪', looks: [[620, 380, '自动贩卖机', 'look_vending'], [548, 420, '邮筒', 'look_post'], [90, 460, '南天竹', 'look_plant']] },
     stage: { name: '雪灯祭广场', stand: 970, xy: [900, 262], bg: [null, 'stage', 'stage'], shut: '上午在搭台', looks: [[90, 380, '雪灯笼', 'look_lantern'], [650, 330, '舞台', 'look_stage0', 'look_stage', 'day']] },
     shrine: { name: '冬灯神社', stand: 1010, xy: [1130, 180], bg: ['shrine', null, null], shut: '天黑后路滑', looks: [[760, 150, '鸟居', 'look_torii'], [430, 350, '石灯笼', 'look_yuzu', 'look_yuzu2', 'it_yuzu'], [225, 300, '二号线电车', 'look_tram']] },
@@ -89,11 +89,12 @@
     if (r.to) { S.pc = book.labels[r.to]; S.trail.push(r.to); } else S.pc++;
     return S;
   }
-  Script.trace = (book, pc, trail = []) => {
+  // step 是当时已经选过几次；没有记下来的旧存档，回到第一次读到这一句的时候
+  Script.trace = (book, pc, trail = [], step = 0) => {
     const walk = trail.filter(x => x[0] === '!').map(x => JSON.parse(x.slice(1))), first = Object.assign(Script.fresh(), { step: 0 }), seen = new Set(), copy = S => JSON.parse(JSON.stringify(S));
     first.pc = book.labels.start; first.trail.push('start'); const todo = [first];
     while (todo.length) for (let S = todo.pop(); ;) {
-      const o = book.ops[S.pc], key = S.pc + '/' + S.step + JSON.stringify(S.vars); if (S.pc === pc) { delete S.step; return S; }
+      const o = book.ops[S.pc], key = S.pc + '/' + S.step + JSON.stringify(S.vars); if (S.pc === pc && S.step >= step) { delete S.step; return S; }
       if (!o || o.op === 'ending' || seen.has(key)) break; seen.add(key); const w = walk[S.step];
       if (o.op === 'choice') {
         const c = w && o.list.find(x => x.to === w.c && x.text === w.t); if (c) { S.step++; Script.take(book, S, c); continue; }
@@ -211,7 +212,7 @@
         if (held) { if (k === 3) return done({ cup: good }); held = false; a = 0; dir = 1; stop.textContent = '停'; tip.textContent = ['', '木绵：第二只。会快一点。', '木绵：第三只。……请呼吸。'][k]; return; }
         const deg = Math.round(a), off = Math.abs(deg - 45), hit = off <= 5; held = true; k++; if (hit) good++; Sound.se(hit ? 'cup' : 'drip');
         tip.textContent = '木绵：' + (off === 0 ? '四十五度。……完美。请让我多看一会儿。' : hit ? `${deg} 度。在误差范围内。合格。` : off <= 12 ? `${deg} 度。很接近。但是，它不是四十五度。` : `${deg} 度。……这只杯子，想去别的地方。`); stop.textContent = k === 3 ? '端过去' : '下一只';
-      }, '停'), cv = canvas(620, 400, () => {});
+      }, '停'), cv = canvas(620, 400, () => {}); cv.onclick = e => { e.stopPropagation(); if (!held) stop.click(); }; // 点杯子也能停
       (function spin() {
         if (my !== token) return; requestAnimationFrame(spin); const now = performance.now(), dt = Math.min(0.05, (now - last) / 1000); last = now; if (!held) { a += dir * V[Math.min(k, 2)] * slow * dt; if (a > 90) { a = 90; dir = -1; } if (a < 0) { a = 0; dir = 1; } }
         const c = cv.getContext('2d'); c.clearRect(0, 0, 620, 400); c.save(); c.translate(280, 180);
