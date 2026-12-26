@@ -7,12 +7,13 @@
 
 双击打开网页时，浏览器不允许动作系统直接读取本地图片，打包成数据后就可以。
 装了 Pillow 会先缩到合适尺寸并压成 WebP；没有装就直接打包 PNG，文件较大。
-打包结果（bookstore.html 按这些名字载入，前五个开场就要用，其余等标题出来再载入）：
+打包结果（前五个开场就要用，由 bookstore.html 载入；其余等标题出来再由 js/later.js 载入）：
 
   xu/pack.js、xinghe/pack.js、sumian/pack.js、bg/pack.js  立绘和背景
   cg/title.js                                             标题图
-  cg/pack.js、pack2.js                                    剧情 CG
+  cg/pack.js、pack2.js、pack3.js                          剧情 CG，按剧情先后分成三份
   cg/near.js、near2.js                                    近景 CG
+  cg/roam.js                                              自由行动的 CG（编号以 k_ 开头）
   wear/pack.js、pack2.js、pack3.js                        知遥、星禾、木绵换的衣服
 
 换图以后重新运行：python3 tools/pack-art.py
@@ -32,6 +33,7 @@ assets = pathlib.Path(__file__).resolve().parent.parent / 'assets'
 web = pathlib.Path(sys.argv[sys.argv.index('--web') + 1]) if '--web' in sys.argv else None
 BOXES = dict(line.split(' ', 1) for line in (pathlib.Path(__file__).parent / 'cg-boxes.txt').read_text().splitlines() if line.strip())
 NEAR = {'scarf', 'lap', 'collar', 'paint', 'foam', 'ribbon'}  # 近景 CG 的编号
+FIRST = [('cg/pack', {'hotpot', 'page', 'snow'}), ('cg/pack2', {'fitting', 'latte', 'rules'})]  # 第一夜就要用的剧情 CG，其余放进 cg/pack3
 
 
 def data(path, limit, quality):
@@ -81,9 +83,14 @@ for group, limit in (('xu', 1600), ('xinghe', 1600), ('sumian', 1600), ('bg', 25
     if group == 'cg':
         title = {n: images.pop(n) for n in list(images) if n.startswith('title-')}
         near = {n: images.pop(n) for n in list(images) if n.split('-')[0] in NEAR}
+        roam = {n: images.pop(n) for n in list(images) if n.startswith('k_')}
         write('cg/title', group, title)
-        halves('cg/pack', group, images)
+        for name, ids in FIRST:
+            write(name, group, {n: images.pop(n) for n in list(images) if n.split('-')[0] in ids})
+        write('cg/pack3', group, images)
         halves('cg/near', group, near)
+        if roam:
+            write('cg/roam', group, roam)
         continue
     dressed = {n: images.pop(n) for n in list(images) if group != 'bg' and '-' in n}
     write(f'{group}/pack', group, images)

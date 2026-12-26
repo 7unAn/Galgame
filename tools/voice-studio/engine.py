@@ -140,5 +140,5 @@ class Engine:
     def say(self, out, text, ref, prompt, lang, aux, seed, opts):
         self._ask({'op': 'say', 'out': str(out), 'input': {
             'text': text, 'text_lang': 'all_ja', 'ref_audio_path': str(ref), 'aux_ref_audio_paths': [str(a) for a in aux], 'prompt_text': prompt, 'prompt_lang': {'ja': 'all_ja', 'zh': 'all_zh', 'ko': 'all_ko'}.get(lang, lang),
-            'text_split_method': 'cut5' if len(text) > 60 else 'cut0', 'batch_size': 1, 'return_fragment': False, 'parallel_infer': False, 'seed': seed, 'top_k': 15, 'top_p': 1,
+            'text_split_method': 'cut5' if len(text) > 60 else 'cut0', 'batch_size': 1, 'return_fragment': False, 'parallel_infer': False, 'seed': seed, 'top_k': opts.get('top_k', 15), 'top_p': opts.get('top_p', 1),
             'temperature': opts.get('temperature', 1), 'speed_factor': opts.get('speed', 1), 'repetition_penalty': 1.35}}, 600)

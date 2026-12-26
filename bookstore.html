@@ -4,9 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1">
 <title>夜航书店</title>
-<meta name="claude:search" content="原创简体中文视觉小说（galgame）短篇，带实时动态 CG。雪国小城的旧书店楼上，大四男生和三位成年女房客的平安夜恋爱故事。读者阅读剧情、做选择，通向四个结局，可存读档并鉴赏 CG。">
+<meta name="claude:search" content="原创简体中文视觉小说（galgame）短篇，带实时动态 CG。雪国小城的旧书店楼上，大四男生和三位成年女房客的平安夜恋爱故事。读者阅读剧情、做选择，通向八个结局，也可以打开地图自由行动。可存读档并鉴赏 CG。">
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/roam.css">
 </head>
 <body>
 <div id="stage">
@@ -16,13 +17,14 @@
   <section id="title" class="screen">
     <div class="logo"><h1>夜航书店</h1><p>晚上九点开门，写给所有睡不着的人</p></div>
     <nav>
-      <button data-act="new">开始游戏</button><button data-act="continue">继续游戏</button><button data-act="load">读取存档</button>
-      <button data-act="flow">流程与章节</button><button data-act="gallery">CG 与人物鉴赏</button><button data-act="config">设置</button>
+      <button disabled data-act="new">开始游戏</button><button disabled data-act="roam">自由行动</button><button disabled data-act="continue">继续游戏</button><button disabled data-act="load">读取存档</button>
+      <button disabled data-act="flow">流程与章节</button><button disabled data-act="gallery">CG 与人物鉴赏</button><button disabled data-act="config">设置</button>
     </nav>
-    <p id="loading">正在载入画面 <b>0 / 5</b>，第一次打开要多等几秒……</p>
+    <p id="loading">正在载入画面 <b>0 / 5</b>，一共约 33 MB，载完按钮就会亮起来……</p>
     <small>本作登场角色均为成年人，故事与人物纯属虚构</small>
   </section>
   <section id="play" hidden>
+    <p id="wait" hidden>正在载入这一段的画面……</p>
     <div id="choices"></div>
     <div id="box"><div id="name"></div><p id="text"></p><i id="mark"></i>
       <div id="bar"><button data-act="qsave">快存</button><button data-act="qload">快读</button><button data-act="save">存档</button><button data-act="load">读档</button><button data-act="auto">自动</button><button data-act="skip">快进</button><button data-act="log">回顾</button><button data-act="flow">流程</button><button data-act="config">设置</button><button data-act="hide">隐藏</button><button data-act="title">标题</button></div>
@@ -43,7 +45,7 @@
   let packs = 0;
   document.addEventListener('load', e => {
     if (!/\/assets\/(xu|xinghe|sumian|bg|cg|wear)\//.test(e.target.src || '')) return;
-    const tip = document.querySelector('#loading b'); if (tip) tip.textContent = `${++packs} / 5`; if (window.Scenes) Scenes.preload();
+    const tip = document.querySelector('#loading b'); if (tip) tip.textContent = `${packs = Math.min(5, packs + 1)} / 5`; if (window.Scenes) Scenes.preload();
   }, true);
 </script>
 <script src="js/art.js"></script>
@@ -61,13 +63,9 @@
 <script src="js/audio.js"></script>
 <script src="js/script.js"></script>
 <script src="js/story-bookstore.js"></script>
+<script src="js/story-roam.js"></script>
+<script src="js/roam.js"></script>
+<script src="js/later.js"></script>
 <script src="js/engine.js"></script>
-<script>
-  // 剧情 CG 和换的衣服开场用不到，等标题出来再按剧情里出现的先后载入，打开更快。voice/lab 是挑声线用的样音，挑完就删掉这一项
-  (function next(list) {
-    const src = list.shift(); if (!src) return;
-    const s = document.createElement('script'); s.src = src; s.onload = s.onerror = () => next(list); document.body.append(s);
-  })(['assets/voice/lab/env.js', 'assets/cg/pack.js', 'assets/wear/pack.js', 'assets/wear/pack2.js', 'assets/cg/pack2.js', 'assets/cg/near.js', 'assets/cg/near2.js', 'assets/wear/pack3.js']);
-</script>
 </body>
 </html>

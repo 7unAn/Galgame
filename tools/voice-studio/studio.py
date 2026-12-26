@@ -41,6 +41,10 @@ def digest(*x):
     return hashlib.sha1(json.dumps(x, ensure_ascii=False, sort_keys=True).encode()).hexdigest()[:12]
 
 
+# 生成时的随机程度：平静的句子收着念，激动的放开一点。12-26 用户按这套参数试听选定了声线
+STEADY, LIVELY = {'temperature': 0.8, 'top_p': 0.9, 'top_k': 12}, {'temperature': 0.9, 'top_p': 0.93, 'top_k': 15}
+
+
 class Studio:
     def __init__(self, game, home=None):
         self.game = pathlib.Path(game).resolve()
@@ -244,7 +248,7 @@ class Studio:
             raise Problem(f'「{tone["speaker"]}」的录音都太短，凑不够 3 秒的参考')
         voice = self._refs(cast['lib'], cast['speaker'], cache)
         calm = voice.get('normal') or max(voice.values(), key=len, default=[])
-        aux = [c for c in calm if c['d'] >= 2 and not (cast['lib'] == tone['lib'] and c['i'] in [x['i'] for x in picked])][:3 if cast.get('tone') else 2]
+        aux = [c for c in calm if c['d'] >= 2 and not (cast['lib'] == tone['lib'] and c['i'] in [x['i'] for x in picked])][:3]
         return mood, picked, tone['lib'], aux, cast['lib']
 
     def ref_file(self, lid, items):
@@ -389,13 +393,16 @@ class Studio:
         cast = self.conf['cast'][line['who']]; own, note = self.conf['lines'].get(line['id'], {}), self.notes.get(line['id'], {}) if cast['follow'] else {}
         moods = [own['mood'], 'normal'] if own.get('mood') else library.tone_emotions(line['tone']) if cast['follow'] else ['normal']
         tone, hint = cast.get('tone') or cast, library.emotion_of(note.get('ref_emotion', ''))
-        # 指导里的情绪是给没有平静录音的声音库（JVNV）配的，有平静录音时仍按语气挑
-        if hint and not own.get('mood') and 'normal' not in self._refs(tone['lib'], tone['speaker'], cache):
+        if 'normal' in self._refs(tone['lib'], tone['speaker'], cache):
+            note, hint = {}, ''  # 这份指导是给没有平静录音的声音库（JVNV）配的，有平静录音时用不上
+        if hint and not own.get('mood'):
             moods = [hint] + moods
         mood, main, mlib, aux, alib = self.pick(cast, moods, cache)
         # post 是后期处理的版本，改了 audio.finish 就加一，下次生成会全部重做
         plan = {'text': self.reading(line), 'mood': mood, 'prompt': ''.join(c['t'] if re.search(r'[。！？!?.]$', c['t']) else c['t'] + '。' for c in main), 'lang': main[0]['l'],
-                'post': 2, 'main': [mlib, [c['i'] for c in main]], 'aux': [alib, [c['i'] for c in aux]], 'speed': round(cast['speed'] * float(note.get('speed') or 1), 3), 'temperature': float(note.get('temperature') or 1)}
+                'post': 3, 'main': [mlib, [c['i'] for c in main]], 'aux': [alib, [c['i'] for c in aux]], 'speed': round(cast['speed'] * float(note.get('speed') or 1), 3), **(STEADY if mood in ('normal', 'whisper', 'sad') else LIVELY)}
+        if note.get('temperature'):
+            plan['temperature'] = float(note['temperature'])
         return plan, main, aux
 
     def _generate(self, job, lines, again, apply):
@@ -442,7 +449,7 @@ class Studio:
                 if self.stopping:
                     raise InterruptedError
                 seed = start + attempt; raw, out = os.path.join(tmp, f'{attempt}.wav'), os.path.join(tmp, f'{attempt}.mp3')
-                self.engine.say(raw, plan['text'], ref, plan['prompt'], plan['lang'], extra, seed, {'speed': plan['speed'], 'temperature': plan['temperature']})
+                self.engine.say(raw, plan['text'], ref, plan['prompt'], plan['lang'], extra, seed, plan)
                 try:
                     info = audio.finish(raw, out)
                 except RuntimeError:

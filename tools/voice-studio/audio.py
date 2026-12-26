@@ -126,7 +126,7 @@ def write_wav(out, pcm, rate):
         w.writeframes(data.tobytes())
 
 
-def tighten(pcm, rate, longest=0.26):
+def tighten(pcm, rate, longest=0.5):
     """句子中间的停顿最多留 longest 秒。停顿太长是合成语音听着不自然的主要原因。"""
     step = rate // 100; level = [_rms(pcm[i:i + step]) for i in range(0, len(pcm), step)]; quiet = max(level, default=0) * 0.03
     out, i, keep = array.array('h'), 0, int(longest * 100)

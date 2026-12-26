@@ -30,7 +30,7 @@
 | `林栀夏(smile)：台词` | 台词，括号里是表情，可省略 |
 | `# 标签` | 段落名，供跳转使用 |
 | `* 选项文字 -> 标签 \| lin+1` | 选项；竖线后是好感变化，可省略 |
-| `@bg harbor` | 换背景：harbor studio studio_day lounge bridge bridge_day deck pier bookshop street tram workshop room room_day gallery atelier cafe cafe_day stage shrine kotatsu black |
+| `@bg harbor` | 换背景：harbor studio studio_day lounge bridge bridge_day deck pier bookshop street tram tram_day workshop room room_day gallery atelier cafe cafe_day stage shrine kotatsu black |
 | `@wear gu rain` | 换装：林栀夏 knit blouse，顾澜 uniform casual rain，`default` 恢复 |
 | `@cg radio 1` / `@cg off` | 显示 CG 的某个差分（从 0 开始）/ 关闭 |
 | `@show gu smile 390` / `@hide all` | 显示立绘（表情、横坐标）/ 隐藏 |
@@ -41,7 +41,7 @@
 
 表情：normal smile laugh serious shy sad surprise tease tender closed。《夜航书店》另有 pout（鼓脸）jito（半眯眼）sulk（闹别扭）dizzy（转圈眼）dot（豆豆眼）bliss（幸福）proud（得意）panic（慌张）teary（泪汪汪）。
 
-改完后可运行 `node tests/check-story.js`，它会检查标签、素材名、走不到的段落和无法达成的结局。
+改完后可运行 `node tests/check-story.js`，它会检查标签、素材名、走不到的段落和无法达成的结局。想看画面，运行 `node tests/look.js bookstore.html 截图文件夹`，它用电脑上已有的 Chrome 把鉴赏里的 CG 逐张打开截图，并列出缺图和报错。
 
 ## 加入自己的动态 CG
 
@@ -64,7 +64,9 @@
 - 换装的立绘放在同一个文件夹，命名为 `服装-表情.png`，例如 `assets/xu/knit-smile.png`；剧本里写 `@wear xu knit` 换上，`@wear xu default` 换回。可用的服装在剧本文件末尾的 `wears` 里登记
 - `assets/bg/`：背景，文件名就是背景名，例如 `bookshop.png`
 - `assets/cg/`：CG，命名为 `编号-差分号.png`，例如 `page-0.png`；闭眼和张嘴的版本加 `-closed`、`-talk`
-- `assets/voice/<角色>/`：逐句日语语音（mp3）。日语台词和语气写在剧本里（`中文 ‖ 日语 ‖ 语气`），运行 `node tools/voice-lines.js` 可导出全部台词和对应文件名，配好后运行 `python3 tools/voice-env.py`，口型就会跟着声音开合
+- `assets/voice/<角色>/`：逐句日语语音（mp3）。日语台词和语气写在剧本里（`中文 ‖ 日语 ‖ 语气`），运行 `node tools/voice-lines.js` 可导出主线台词和对应文件名（加 `--all` 连自由行动一起），配好后运行 `python3 tools/voice-env.py`，口型就会跟着声音开合
+
+需要分角色补录、复用旧配音或试听确认时，见[增量配音工具](tools/voice-delta.md)。可先运行 `python3 tools/voice_delta.py scan --dry-run` 预览。
 
 放好图片后运行 `python3 tools/pack-art.py` 打包（生成哪些文件、哪些开场就载入，写在这个脚本开头），画里的人物就会转头、呼吸、眨眼、动嘴，头发、耳环和衣摆带物理摆动。立绘的动作参数在 `js/art.js` 的 `CHARS.*.art`，CG 的动作参数和灯光、飘雪、热气的位置在 `js/cg-art.js`。
 
@@ -80,6 +82,8 @@
 需要 Python 3.9 以上、ffmpeg 和装好的 [GPT-SoVITS](https://github.com/RVC-Boss/GPT-SoVITS)（默认找游戏文件夹旁边的 `tools/gpt-sovits/`，也可以在“设置”里填）。界面只听 127.0.0.1，生成时直接调用 GPT-SoVITS，不另开端口，也不用装它的网页部分；数据都在 `assets/voice/studio/`，不会提交到仓库，也不会删除任何文件。别人训练的权重先经过检查，带可执行代码的不加载。只用声音本人公开授权、允许语音合成的声音库。
 
 测试：`python3 tests/test_voice_studio.py`
+
+想把在线试玩里的图装进本机、又保留本机原图的清晰度，用 `python3 tools/from-web.py`：它逐张比较，一样的地方用原图，修过的地方用在线版补上，结果写进一个新的空文件夹，用法写在脚本开头。
 
 ## 文件
 

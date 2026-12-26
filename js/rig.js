@@ -99,17 +99,16 @@
   }
   // 每个顶点受哪些部件影响，只在载入时算一次。CG（R.scene）里人物和背景在同一张画上，影响范围收在人物附近
   function weights(R, w, h) {
-    const V = [], F = R.face, tall = R.waist - R.neck[1], B = R.body || [R.neck[0], R.neck[1] + tall * 0.45, F.rx * 1.7, tall * 0.8];
-    for (let j = 0; j <= NY; j++) for (let i = 0; i <= NX; i++) {
-      const x = line(i, NX, w, R.scene), y = line(j, NY, h, R.scene), ex = (x - F.cx) / F.rx, ey = (y - F.cy) / F.ry, r = Math.hypot(ex, ey);
-      const nearHead = R.scene ? 1 - smooth(1.05, 1.9, r) : 1, nearBody = R.scene ? 1 - smooth(0.75, 1.3, Math.hypot((x - B[0]) / B[2], (y - B[1]) / B[3])) : 1, reach = F.ry * 0.3;
-      const swing = R.swing.map(s => { // 沿根部到末端逐渐变软
-        const dx = s.tip[0] - s.root[0], dy = s.tip[1] - s.root[1], L2 = dx * dx + dy * dy, u = ((x - s.root[0]) * dx + (y - s.root[1]) * dy) / L2, cu = clamp(u, 0, 1);
-        const d = Math.hypot(x - s.root[0] - dx * cu, y - s.root[1] - dy * cu) / s.width; return u <= 0 ? 0 : Math.pow(cu, 1.6) * Math.exp(-d * d);
-      });
-      V.push({ near: R.scene ? depth(R, x, y, r) : 0, head: (1 - smooth(R.neck[1] - reach, R.neck[1] + reach, y)) * nearHead, depth: Math.sqrt(Math.max(0, 1 - r * r)), chest: smooth(R.neck[1] - 10, R.neck[1] + tall * 0.29, y) * (1 - smooth(R.neck[1] + tall * 0.58, R.waist, y)) * nearBody, swing });
-    }
-    return V;
+    const V = []; for (let j = 0; j <= NY; j++) for (let i = 0; i <= NX; i++) V.push(weigh(R, line(i, NX, w, R.scene), line(j, NY, h, R.scene))); return V;
+  }
+  function weigh(R, x, y) {
+    const F = R.face, tall = R.waist - R.neck[1], B = R.body || [R.neck[0], R.neck[1] + tall * 0.45, F.rx * 1.7, tall * 0.8], ex = (x - F.cx) / F.rx, ey = (y - F.cy) / F.ry, r = Math.hypot(ex, ey);
+    const nearHead = R.scene ? 1 - smooth(1.05, 1.9, r) : 1, nearBody = R.scene ? 1 - smooth(0.75, 1.3, Math.hypot((x - B[0]) / B[2], (y - B[1]) / B[3])) : 1, reach = F.ry * 0.3;
+    const swing = R.swing.map(s => { // 沿根部到末端逐渐变软
+      const dx = s.tip[0] - s.root[0], dy = s.tip[1] - s.root[1], L2 = dx * dx + dy * dy, u = ((x - s.root[0]) * dx + (y - s.root[1]) * dy) / L2, cu = clamp(u, 0, 1);
+      const d = Math.hypot(x - s.root[0] - dx * cu, y - s.root[1] - dy * cu) / s.width; return u <= 0 ? 0 : Math.pow(cu, 1.6) * Math.exp(-d * d);
+    });
+    return { near: R.scene ? depth(R, x, y, r) : 0, head: (1 - smooth(R.neck[1] - reach, R.neck[1] + reach, y)) * nearHead, depth: Math.sqrt(Math.max(0, 1 - r * r)), chest: smooth(R.neck[1] - 10, R.neck[1] + tall * 0.29, y) * (1 - smooth(R.neck[1] + tall * 0.58, R.waist, y)) * nearBody, swing };
   }
 
   function step(S, R, P, t) {
@@ -136,6 +135,7 @@
     S.mouth += (want - S.mouth) * (1 - Math.exp(-dt * 11));
   }
 
+  const droop = s => (s < 0.7 ? 0.32 * smooth(0, 0.7, s) : 0.32 + 0.68 * smooth(0.7, 1, s));
   const oval = r => (r ? (r.length === 5 ? r : [r[0] + r[2] / 2, r[1] + r[3] / 2, r[2] / 2, r[3] / 2, 0]) : [0, 0, 0, 0, 0]);
   const zero = () => ({ x: 0, v: 0 }), actor = (R, w, h, t) => ({ t, talk: 0, mouth: 0, phase: (R.seed || 0) * 2, yaw: zero(), nod: zero(), roll: zero(), lean: zero(), torso: zero(), twist: zero(), swing: R.swing.map(zero), V: weights(R, w, h) });
   /** imgs: { face, shut, half, open, round }，都是同尺寸的图，round 是小圆嘴，可以没有。place: 画布上的 { x, y, u }，即原图左上角位置与缩放。P.speaker: 多人画面里正在说话的角色；P.tone: 环境光的颜色 */
@@ -144,7 +144,11 @@
     const big = imgs.face.naturalWidth / (R.size || imgs.face.naturalWidth), w = imgs.face.naturalWidth / big, h = imgs.face.naturalHeight / big, cast = R.cast ? R.cast.map(r => ({ swing: [], scene: R.scene, ...r })) : [R];
     const S = states[id] = states[id] || { cast: cast.map(r => actor(r, w, h, t)), data: new Float32Array((NX + 1) * (NY + 1) * 4), face: imgs.face, from: imgs.face, at: -9 };
     if (S.face !== imgs.face) { S.from = S.face; S.face = imgs.face; S.at = t; }
+    // P.shut：眼皮先慢慢沉下来，再一下合上；睁开时反过来，稍快
+    // 换到本来就闭着眼的图时先不睁开，等换回睁眼的图再睁
+    const dt = t - (S.now === undefined ? t + 1 : S.now), hold = P.shut || (S.shut > 0 && imgs.shut === imgs.face); S.now = t; S.shut = dt < 0 ? +!!P.shut : clamp(S.shut + (hold ? Math.min(dt, 0.1) / 0.6 : -Math.min(dt, 0.1) / 0.4), 0, 1);
     const D = S.data; for (let j = 0, n = 0; j <= NY; j++) for (let i = 0; i <= NX; i++) { const x = line(i, NX, w, R.scene), y = line(j, NY, h, R.scene); D[n++] = x; D[n++] = y; D[n++] = x / w; D[n++] = y / h; }
+    S.w = w; S.h = h; S.place = place;
     cast.forEach((r, k) => { const A = S.cast[k]; step(A, r, r.who ? { ...P, talk: P.speaker === r.who ? 1 : 0 } : P, t); bend(A, r, D, w, h); });
     // 推镜头时近处长得更快、晃动时近处移得更多，一张画也有前后层次。P.dolly 是 { x, y, k, sx, sy }：视线中心、推近程度、镜头晃动
     if (P.dolly && R.scene) { const { x, y, k, sx, sy } = P.dolly; for (let n = 0, i = 0; n < D.length; n += 4, i++) { let d = 0; for (const A of S.cast) d = Math.max(d, A.V[i].near); D[n] += ((D[n] - x) * k + sx) * d; D[n + 1] += ((D[n + 1] - y) * k + sy) * d; } }
@@ -156,7 +160,7 @@
     const eyes = cast.flatMap(r => [0, 1].map(i => oval(swap || blink.includes(i) ? (r.eyes || [])[i] : null)));
     // 睫毛线在眼皮落到三成多时开始看得见，这时要正好在睁眼的睫毛上；半眯的眼睛睫毛低，R.lid 写着每个表情的上睫毛离眼睛中心多远
     const tops = eyes.map((e, i) => { const top = R.lid && (R.lid[P.expr] || R.lid.normal)[i]; return top === undefined ? -1.3 * e[3] : (top - 0.131 * e[3]) / 0.625; });
-    const lid = cast.map(r => (r.eyes ? Math.max(swap, still ? 0 : 1 - Art.blinkAt(t, r.seed || 0.8)) : 0)), talk = cast.map((r, i) => (r.mouth ? S.cast[i].mouth : 0));
+    const lid = cast.map(r => (r.eyes ? Math.max(swap, still ? 0 : 1 - Art.blinkAt(t, r.seed || 0.8), droop(S.shut)) : 0)), talk = cast.map((r, i) => (r.mouth ? S.cast[i].mouth : 0));
     gl.uniform2f(U.view, view[0], view[1]); gl.uniform1f(U.k, smooth(0, 0.25, t - S.at)); gl.uniform1f(U.sharp, clamp((place.u * view[2] / big - 0.95) * 1.5, 0, 0.9)); gl.uniform2f(U.size, w, h); gl.uniform2f(U.px, imgs.face.naturalWidth, imgs.face.naturalHeight);
     gl.uniform3fv(U.tone, P.tone || [1, 1, 1]); gl.uniform1f(U.lids, Math.max(...lid)); gl.uniform1fv(U.lid, pad(lid, CAST)); gl.uniform1f(U.talks, Math.max(...talk)); gl.uniform3fv(U.flow, round ? [P.expr === 'surprise' ? 0.75 : 0.3, 0.42, 1.2] : [imgs.half === imgs.open ? -1 : 0, 0, 0]); gl.uniform1fv(U.talk, pad(talk, CAST));
     gl.uniform4fv(U.eyes, pad(eyes.flatMap(e => e.slice(0, 4)), CAST * 8)); gl.uniform1fv(U.eyeTurn, pad(eyes.map(e => e[4]), CAST * 2)); gl.uniform1fv(U.eyeTop, pad(tops, CAST * 2)); gl.uniform4fv(U.mouths, pad(mouths.flatMap(m => m.slice(0, 4)), CAST * 4)); gl.uniform1fv(U.mouthTurn, pad(mouths.map(m => m[4]), CAST));
@@ -177,5 +181,10 @@
       const bx = x - w / 2, by = y - h; D[n] = w / 2 + bx * cl - by * sl; D[n + 1] = h + bx * sl + by * cl; n += 4;
     }
   }
-  window.Rig = { render, resize, reset() { for (const k in states) delete states[k]; } };
+  /** 原图上的一点现在画在屏幕的哪里，给贴在脸上的效果用；这个人还没画过时返回 null */
+  function at(id, R, x, y) {
+    const S = states[id]; if (!S) return null;
+    const D = [x, y]; bend({ ...S.cast[0], V: [weigh(R, x, y)] }, R, D, S.w, S.h); return [S.place.x + D[0] * S.place.u, S.place.y + D[1] * S.place.u];
+  }
+  window.Rig = { render, at, resize, reset() { for (const k in states) delete states[k]; } };
 })();

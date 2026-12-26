@@ -117,7 +117,7 @@ class Files(unittest.TestCase):
 
     def test_long_pause(self):
         beep = [int(6000 * math.sin(i * 0.05)) for i in range(32000)]; raw = self.d / 'p.wav'; audio.write_wav(raw, array.array('h', beep + [0] * 32000 + beep + [0] * 4800 + beep), 32000)
-        info = audio.finish(raw, self.d / 'p.mp3'); self.assertAlmostEqual(info['dur'], 3 + 0.26 + 0.15, delta=0.1); self.assertLess(info['quiet'], 0.17)
+        info = audio.finish(raw, self.d / 'p.mp3'); self.assertAlmostEqual(info['dur'], 3 + 0.5 + 0.15, delta=0.1); self.assertLess(info['quiet'], 0.22)
 
     def test_problems(self):
         text = 'わたしのこいびとです。じはひどいけど、いいひとなんですよ'  # 26 拍
@@ -163,7 +163,8 @@ class Flow(unittest.TestCase):
             p = repo / 'GPT_SoVITS/pretrained_models' / f; p.parent.mkdir(parents=True, exist_ok=True); p.write_bytes(b'')
         (repo / 'GPT_SoVITS/TTS_infer_pack').mkdir(); (repo / 'GPT_SoVITS/TTS_infer_pack/TTS.py').write_text(FAKE_TTS, 'utf8')
         (d / 'tools/gpt-sovits/env.sh').write_text('echo setup; export T=1\n')
-        cls.lines = json.loads(subprocess.run(['node', ROOT / 'tools/voice-lines.js'], stdout=subprocess.PIPE, check=True).stdout)
+        cls.lines = json.loads(subprocess.run(['node', ROOT / 'tools/voice-lines.js', '--all'], stdout=subprocess.PIPE, check=True).stdout)
+        assert len(cls.lines) > 158; cls.lines = cls.lines[:80] + cls.lines[-10:]  # 主线加自由行动，取一部分，跑得快些
         for l in cls.lines:
             l['id'] = pathlib.Path(l['file']).stem
         cls.old = next(l for l in cls.lines if l['who'] == 'xu'); (game / cls.old['file']).write_bytes(b'old voice'); (game / 'assets/voice/xu/xu-legacy.mp3').write_bytes(b'legacy')
@@ -237,13 +238,13 @@ class Flow(unittest.TestCase):
         # 换回：和替换前一样，原来的录音一个不少
         self.assertEqual(len(s['backups']), 1); self.post('restore', id=s['backups'][0]['id'])
         self.assertEqual(self.studio.env(), {self.old['id']: '0z'}); self.assertEqual({p: p.read_bytes() for p in before if p.suffix == '.mp3'}, {p: b for p, b in before.items() if p.suffix == '.mp3'})
-        s = self.call('GET', '/api/state'); self.assertEqual((s['applied'], len(s['backups'])), ({}, 2)); self.post('restore', id=s['backups'][0]['id']); self.assertEqual(len(self.studio.env()), 158)
+        s = self.call('GET', '/api/state'); self.assertEqual((s['applied'], len(s['backups'])), ({}, 2)); self.post('restore', id=s['backups'][0]['id']); self.assertEqual(len(self.studio.env()), len(self.lines))
         again = studio.Studio(self.game); again.set_lines(self.studio.names, self.lines); self.assertTrue(all(l['take'] for l in again.state()['lines']))  # 关掉再打开，进度还在
-        # 声音指导：库里有平静录音时只用它的语速和随机程度，没有时连情绪也用
+        # 声音指导：库里没有平静录音时才用
         line = next(l for l in self.lines if l['who'] == 'xu' and library.tone_emotions(l['tone']) == ['normal']); again.notes = {line['id']: {'ref_emotion': 'sad', 'speed': 0.9, 'temperature': 0.7}}
-        plan = again.plan(line, {})[0]; self.assertEqual((plan['mood'], plan['speed'], plan['temperature']), ('normal', 0.9, 0.7))
+        plan = again.plan(line, {})[0]; self.assertEqual((plan['mood'], plan['speed'], plan['temperature']), ('normal', 1, 0.8))
         c = again.conf['cast']['xu']; cache = {(c['lib'], c['speaker']): {k: v for k, v in again.references(c['lib'], c['speaker']).items() if k != 'normal'}}
-        self.assertEqual(again.plan(line, cache)[0]['mood'], 'sad')
+        plan = again.plan(line, cache)[0]; self.assertEqual((plan['mood'], plan['speed'], plan['temperature']), ('sad', 0.9, 0.7))
 
 
 if __name__ == '__main__':

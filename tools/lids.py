@@ -8,7 +8,7 @@ import numpy as np
 from PIL import Image
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-OPEN = 'normal smile tender shy sad serious teary tease pout sulk jito proud laugh'.split()
+OPEN = 'normal surprise smile tender shy sad serious teary tease pout sulk jito proud laugh'.split()
 
 
 def gray(path):

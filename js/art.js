@@ -62,7 +62,7 @@
   const instead = { tender: 'smile', laugh: 'smile', tease: 'smile', sad: 'normal', serious: 'normal', talk1: 'normal', talk2: 'surprise', pout: 'serious', sulk: 'pout', jito: 'tease', dizzy: 'surprise', dot: 'surprise', bliss: 'laugh', proud: 'tease', panic: 'shy', teary: 'sad' };
   CHARS.xu.art = { base: 'assets/xu/', cx: 491, eyeY: 385, unit: 0.833, instead, rig: {
     size: 1024,
-    face: { cx: 492, cy: 348, rx: 182, ry: 190 }, neck: [545, 556], waist: 1010, eyes: [[422, 397, 46, 28, -0.21], [545, 372, 50, 27, -0.07]], mouth: [503, 468, 44, 30, -0.16], seed: 0.8, lid: { normal: [-15, -13], smile: [-17, -14], tender: [-10, -8], shy: [-13, -12], sad: [-10, -8], serious: [-16, -13], tease: [-16, -13], pout: [-13, -13], sulk: [-6, -3], jito: [-6, -3], proud: [-21, -20], laugh: [-18, -16] },
+    face: { cx: 492, cy: 348, rx: 182, ry: 190 }, neck: [545, 556], waist: 1010, eyes: [[422, 397, 46, 28, -0.21], [545, 372, 50, 27, -0.07]], mouth: [503, 468, 44, 30, -0.16], seed: 0.8, lid: { normal: [-15, -13], surprise: [-22, -20], smile: [-17, -14], tender: [-10, -8], shy: [-13, -12], sad: [-10, -8], serious: [-16, -13], tease: [-16, -13], pout: [-13, -13], sulk: [-6, -3], jito: [-6, -3], proud: [-21, -20], laugh: [-18, -16] },
     look: { laugh: { blink: [0, 1], talk: 0.85 }, tease: { blink: [0] } }, motion: { speed: 0.92, yaw: 0.9, nod: 1, roll: 1.1 },
     swing: [
       { root: [396, 430], tip: [428, 668], width: 34, stiff: 36, damp: 3.4, max: 15, gain: 1, idle: 1.6 },
@@ -78,7 +78,7 @@
   } };
   CHARS.xinghe.art = { base: 'assets/xinghe/', cx: 498, eyeY: 361, unit: 0.83, instead, rig: {
     size: 1024,
-    face: { cx: 505, cy: 325, rx: 188, ry: 188 }, neck: [526, 522], waist: 985, eyes: [[426, 368, 55, 36, -0.07], [557, 345, 50, 32, -0.25]], mouth: [509, 434, 42, 30, -0.16], seed: 1.6, lid: { normal: [-24, -21], tender: [-14, -10], tease: [-23, -12], pout: [-23, -19], sulk: [-8, -7], jito: [-8, -5] },
+    face: { cx: 505, cy: 325, rx: 188, ry: 188 }, neck: [526, 522], waist: 985, eyes: [[426, 368, 55, 36, -0.07], [557, 345, 50, 32, -0.25]], mouth: [509, 434, 42, 30, -0.16], seed: 1.6, lid: { normal: [-24, -21], surprise: [-33, -30], tender: [-14, -10], tease: [-23, -12], pout: [-23, -19], sulk: [-8, -7], jito: [-8, -5] },
     look: { laugh: { talk: 1, rest: 'smile' }, proud: { blink: [], rest: 'smile' } }, motion: { speed: 1.18, yaw: 1.35, nod: 1.3, roll: 1.3 },
     swing: [
       { root: [352, 330], tip: [376, 512], width: 46, stiff: 48, damp: 4, max: 13, gain: 1, idle: 1.4 },
@@ -96,7 +96,7 @@
   } };
   CHARS.sumian.art = { base: 'assets/sumian/', cx: 504, eyeY: 292, unit: 0.81, instead, rig: {
     size: 1024,
-    face: { cx: 508, cy: 240, rx: 178, ry: 190 }, neck: [522, 440], waist: 900, eyes: [[434, 298, 48, 26, -0.06], [553, 282, 50, 26, -0.18]], mouth: [514, 368, 40, 26, -0.13], seed: 2.2, lid: { normal: [-12, -14], tender: [-5, -6], sad: [-8, -7], serious: [-18, -15], teary: [-15, -15], tease: [-14, -11], sulk: [-9, -10], jito: [-5, -7], proud: [-13, -16] },
+    face: { cx: 508, cy: 240, rx: 178, ry: 190 }, neck: [522, 440], waist: 900, eyes: [[434, 298, 48, 26, -0.06], [553, 282, 50, 26, -0.18]], mouth: [514, 368, 40, 26, -0.13], seed: 2.2, lid: { normal: [-12, -14], surprise: [-18, -21], tender: [-5, -6], sad: [-8, -7], serious: [-18, -15], teary: [-15, -15], tease: [-14, -11], sulk: [-9, -10], jito: [-5, -7], proud: [-13, -16] },
     look: { laugh: { talk: 1, rest: 'smile' } }, motion: { speed: 0.85, yaw: 0.5, nod: 0.6, roll: 0.45, breath: 0.85 },
     swing: [
       { root: [642, 440], tip: [664, 985], width: 50, stiff: 22, damp: 4, max: 10, gain: 0.7, on: 'body', idle: 0.8 },

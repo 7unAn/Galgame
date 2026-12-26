@@ -29,10 +29,14 @@
   const go = (book, S, label) => { S.pc = book.labels[label]; S.trail.push(label); };
   const take = (book, S, c) => { if (c.key) S.vars[c.key] = (S.vars[c.key] || 0) + c.add; go(book, S, c.to); return S; };
   const STATE = {
-    bg(S, [id]) { S.bg = id; S.cg = S.shot = S.near = null; },
-    cg(S, [id, v]) { if (id === 'off') { S.cg = S.shot = null; return; } if (!S.cg || S.cg[0] !== id) S.shot = null; S.cg = [id, Number(v || 0)]; },
+    bg(S, [id]) { S.bg = id; S.cg = S.shot = S.near = null; S.shut = S.snow = false; },
+    cg(S, [id, v]) { S.shut = false; if (id === 'off') { S.cg = S.shot = null; return; } if (!S.cg || S.cg[0] !== id) S.shot = null; S.cg = [id, Number(v || 0)]; },
     // 推镜头：@cam face 1.8 6 beat 表示 6 秒推到脸上放大 1.8 倍，并带心跳；@cam off 3 拉回
     cam(S, a) { S.shot = a[0] === 'off' ? null : { at: a[0], z: Number(a[1] || 1.6), beat: a.includes('beat') }; },
+    // CG 里的人慢慢闭上眼睛：@eyes shut，@eyes open；换画面时自动睁开
+    eyes(S, [v]) { S.shut = v === 'shut'; },
+    // 白天的窗外也飘起雪：@snow on，@snow off；换背景时自动停
+    snow(S, [v]) { S.snow = v === 'on'; },
     // 立绘走近：@near xu，@near off
     near(S, [id]) { S.near = id === 'off' ? null : id; },
     show(S, [id, expr, x]) { const old = S.chars.find(c => c.id === id); if (old) { old.expr = expr; if (x) old.x = Number(x); } else S.chars.push({ id, expr: expr || 'normal', x: Number(x || 640) }); },
