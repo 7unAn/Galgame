@@ -3,7 +3,9 @@
 
   assets/xu、xinghe、sumian  三位女主角的立绘差分（透明 PNG，文件名就是表情名；换装写成「服装-表情名」）
   assets/bg                  背景（文件名就是背景名）
-  assets/cg                  CG（<编号>-<差分号>.png，闭眼和说话的差分加 -closed、-talk）
+  assets/cg                  CG（<编号>-<差分号>.png，闭眼的差分加 -closed）
+
+说话时嘴不动，所以张嘴的图（talk1、talk2、CG 的 -talk）留在文件夹里，不打包。
 
 双击打开网页时，浏览器不允许动作系统直接读取本地图片，打包成数据后就可以。
 装了 Pillow 会先缩到合适尺寸并压成 WebP；没有装就直接打包 PNG，文件较大。
@@ -18,7 +20,7 @@
 
 换图以后重新运行：python3 tools/pack-art.py
 加上 --web <文件夹> 会在那个文件夹里生成同样结构、尺寸较小的一套，用于在线试玩页，不改动本机的包。
-在线版里，CG 的闭眼和说话差分只用得到眼睛和嘴附近，其余部分糊掉省体积；位置在 tools/cg-boxes.txt，
+在线版里，CG 的闭眼差分只用得到眼睛附近，其余部分糊掉省体积；位置在 tools/cg-boxes.txt，
 每行是「文件名 [[左, 上, 宽, 高], ...]」，按 1672 宽的坐标，由 node tools/cg-boxes.js 从 js/cg-art.js 算出来。
 """
 import base64, io, json, pathlib, sys
@@ -72,7 +74,7 @@ def halves(name, group, images):
 
 for group, limit in (('xu', 1600), ('xinghe', 1600), ('sumian', 1600), ('bg', 2560), ('cg', 2560)):
     folder = assets / group
-    files = sorted(folder.glob('*.png'))
+    files = [p for p in sorted(folder.glob('*.png')) if p.stem.split('-')[-1] not in ('talk', 'talk1', 'talk2')]
     if group not in ('bg', 'cg') and not (folder / 'normal.png').exists():
         print(f'{group}：没有 normal.png，跳过')
         continue

@@ -95,7 +95,7 @@
     return decoding.get(key);
   }
   function preload() {
-    const keys = []; for (const g in window.ART_PACK || {}) for (const n in window.ART_PACK[g]) { load(g + '/' + n); if (['normal', 'smile', 'closed', 'talk1', 'talk2', 'surprise', 'bookshop', 'street', 'title-0', 'title-0-closed'].includes(n) && !early.has(g + '/' + n)) { keys.push(g + '/' + n); early.add(g + '/' + n); } }
+    const keys = []; for (const g in window.ART_PACK || {}) for (const n in window.ART_PACK[g]) { load(g + '/' + n); if (['normal', 'smile', 'closed', 'bookshop', 'street', 'title-0', 'title-0-closed'].includes(n) && !early.has(g + '/' + n)) { keys.push(g + '/' + n); early.add(g + '/' + n); } }
     return Promise.all(keys.map(decode)); // 每到一个图片包都会来一次，解过的不再解
   }
   function warm(keys) { return Promise.all(keys.map(decode)); }
@@ -106,7 +106,7 @@
   }
   function face(id, expr, wear) { const n = named(id, expr, wear); return n && picture(id, n); }
 
-  // 换表情时的小动作：受惊跳一下、害羞缩一下、生气抖一抖
+  // 换表情时的小动作：受惊跳一下、害羞缩一下、赌气时肩膀一沉。都是上下动，只有转圈眼会慢慢晃
   const moods = {};
   function mood(id, expr, t) { const m = moods[id] = moods[id] || { expr, at: -9, from: [0, 0], now: [0, 0] }; if (m.expr !== expr || t < m.at) { m.expr = expr; m.at = t; m.from = m.now; } return t - m.at; }
   // 上一个表情的动作没做完就换了新表情时，用 0.22 秒接过去，不会突然跳回原位
@@ -115,10 +115,10 @@
     const hop = (h, d, n = 1) => { // 连跳时每次都平稳起落；单跳落地后轻轻沉一下再回正
       if (n > 1) return u < d * n ? -(0.5 - 0.5 * Math.cos(u / d * TAU)) * h * (1 - u / (d * n) * 0.55) : 0;
       if (u < d) return -Math.sin(u / d * Math.PI) * h * (1 - u / d * 0.55); const w = u - d; return Math.PI * h / d * 0.45 / 17.3 * Math.exp(-10 * w) * Math.sin(17.3 * w);
-    }, shake = (a, d) => (u < d ? Math.sin(u * 36) * a * (1 - u / d) : 0), settle = ease(u / 0.35);
+    }, settle = ease(u / 0.35);
     switch (expr) {
-      case 'surprise': return [0, hop(20, 0.32)]; case 'laugh': return [0, hop(9, 0.27, 3)]; case 'pout': case 'sulk': return [shake(7, 0.5), 0]; case 'dot': return [0, hop(7, 0.18)];
-      case 'panic': return [Math.sin(t * 27) * 1.5, hop(7, 0.2, 3)]; case 'dizzy': return [Math.sin(t * 2.6) * 9, Math.abs(Math.sin(t * 2.6)) * 5]; case 'bliss': return [Math.sin(t * 3) * 4, -Math.abs(Math.sin(t * 3)) * 4];
+      case 'surprise': return [0, hop(20, 0.32)]; case 'laugh': return [0, hop(9, 0.27, 3)]; case 'pout': case 'sulk': return [0, settle * 5]; case 'dot': return [0, hop(7, 0.18)];
+      case 'panic': return [Math.sin(t * 27) * 1.2 * (1 - ease(u / 1.4)), hop(7, 0.2, 3)]; case 'dizzy': return [Math.sin(t * 2.2) * 3, 0]; case 'bliss': return [0, hop(5, 0.36, 2)];
       case 'shy': return [0, settle * 9]; case 'sad': case 'teary': return [0, settle * 11]; case 'proud': return [0, -settle * 7]; default: return [0, 0];
     }
   }
@@ -159,15 +159,14 @@
   }
 
   /** 把角色画到独立图层，再叠加场景光，最后合成到画面 */
-  function strips(l, im, x, y, w, h, t) { // 不支持 WebGL 时整张轻微摆动
-    const n = 90, sh = im.naturalHeight / n, breath = Math.sin(t * 1.5) * 0.0035;
-    for (let i = 0; i < n; i++) { const k = 1 - i / n, dx = Math.sin(t * 0.7 + k * 1.3) * 2.6 * k * k; l.drawImage(im, 0, i * sh, im.naturalWidth, sh, x + dx, y + i * h / n - breath * h * k, w, h / n + 1); }
+  function strips(l, im, x, y, w, h, t) { // 不支持 WebGL 时，整张随呼吸轻微起伏
+    const n = 90, sh = im.naturalHeight / n, breath = Math.sin(t * 1.4) * 0.002;
+    for (let i = 0; i < n; i++) l.drawImage(im, 0, i * sh, im.naturalWidth, sh, x, y + i * h / n - breath * h * (1 - i / n), w, h / n + 1);
   }
-  const voiced = P => (P.talk && window.Sound && Sound.Voice.level ? { ...P, mouth: Sound.Voice.level() } : P);
   function portrait(l, id, P, t, x, y, s) {
-    const A = Art.CHARS[id].art, get = n => face(id, n, P.outfit), im = get(P.expr), { rest } = (A.rig.look || {})[P.expr] || {}; if (!im) return false;
+    const A = Art.CHARS[id].art, get = n => face(id, n, P.outfit), im = get(P.expr); if (!im) return false;
     const u = A.unit * s, place = { x: x - A.cx * u, y: y + 18 * s - A.eyeY * u, u };
-    const out = window.Rig && Rig.render(id, A.rig, { face: im, shut: get('closed') || im, half: get(rest || 'talk1') || im, open: get(rest || 'talk2') || im, round: get('surprise') }, voiced(P), t, place);
+    const out = window.Rig && Rig.render(id, A.rig, { face: im, shut: get('closed') || im }, P, t, place);
     if (out) l.drawImage(out, 0, 0, W, H); else { const w = (A.rig.size || im.naturalWidth) * u; strips(l, im, place.x, place.y, w, w * im.naturalHeight / im.naturalWidth, t); } return true;
   }
   function person(c, id, P, t, x, y, s, light, marks) {
@@ -652,10 +651,10 @@
   // 专门画的 CG：整张插画用动作系统动起来，坐标写在 js/cg-art.js
   function painted(c, id, vi, v, t, L, eye) {
     const key = `${id}-${vi}`, im = picture('cg', key), R = (window.CG_ART || {})[key], fx = window.CG_FX || {}, F = fx[key] || fx[id] || { motes: 1 }; if (!im) return false;
-    const k = Math.max(W / im.naturalWidth, H / im.naturalHeight) * (F.shake ? 1.03 : 1.015), w = im.naturalWidth * k, h = im.naturalHeight * k, place = { x: (W - w) / 2, y: (H - h) / 2 + (F.shake ? bump(t) : 0), u: w / 1672 }, z = L ? L[2] : 1, X = L ? W / 2 + (place.x - L[0]) * z : place.x, Y = L ? H / 2 + (place.y - L[1]) * z : place.y, shut = picture('cg', key + '-closed') || im, open = picture('cg', key + '-talk') || im;
+    const k = Math.max(W / im.naturalWidth, H / im.naturalHeight) * (F.shake ? 1.03 : 1.015), w = im.naturalWidth * k, h = im.naturalHeight * k, place = { x: (W - w) / 2, y: (H - h) / 2 + (F.shake ? bump(t) : 0), u: w / 1672 }, z = L ? L[2] : 1, X = L ? W / 2 + (place.x - L[0]) * z : place.x, Y = L ? H / 2 + (place.y - L[1]) * z : place.y, shut = picture('cg', key + '-closed') || im;
     // 推近时人物比背景长得快，镜头轻晃时也移得多，有前后层次；eye 是视线中心。构图相同的差分写 like，共用同一套动作，只换表情
-    const push = ease((z - 1) / 0.9), far = 2.4 + 4 * push, dolly = { x: ((eye ? eye[0] : W / 2) - place.x) / place.u, y: ((eye ? eye[1] : H / 2) - place.y) / place.u, k: 0.075 * push, sx: Math.sin(t * 0.47) * far, sy: Math.sin(t * 0.36 + 1) * far * 0.5 };
-    const out = R && window.Rig && Rig.render('cg/' + (R.like || key), { swing: [], scene: true, size: 1672, ...R }, { face: im, shut, half: open, open }, voiced({ talk: v.talk, wind: v.wind, speaker: v.speaker, shut: v.shut, dolly }), t, { x: X, y: Y, u: place.u * z });
+    const push = ease((z - 1) / 0.9), far = 0.7 + 1.1 * push, dolly = { x: ((eye ? eye[0] : W / 2) - place.x) / place.u, y: ((eye ? eye[1] : H / 2) - place.y) / place.u, k: 0.075 * push, sx: Math.sin(t * 0.47) * far, sy: Math.sin(t * 0.36 + 1) * far * 0.5 };
+    const out = R && window.Rig && Rig.render('cg/' + (R.like || key), { swing: [], scene: true, size: 1672, ...R }, { face: im, shut }, { talk: v.talk, wind: v.wind, speaker: v.speaker, shut: v.shut, dolly }, t, { x: X, y: Y, u: place.u * z });
     c.imageSmoothingQuality = 'high'; if (out) c.drawImage(out, 0, 0, W, H); else c.drawImage(im, X, Y, w * z, h * z);
     c.save(); if (L) { c.translate(W / 2, H / 2); c.scale(z, z); c.translate(-L[0], -L[1]); } effects(c, F, t, { im, x: place.x, y: place.y, w, h }, faces(key)); c.restore();
     return true;
@@ -704,7 +703,7 @@
     vi = shown(id, vi); const g = CG[id]; let v = g.variants[vi] || g.variants[0]; if (speaker !== undefined) v = { ...v, talk: speaker && speaker === (v.char || g.char) ? 1 : 0, speaker, shut }; const pic = !g.custom && picture('cg', `${id}-${vi}`), S = STAGING[id];
     c.save(); c.beginPath(); c.rect(0, 0, W, H); c.clip();
     let L = pic ? (shot ? shot.lens : baseLens(id, camT)) : null;
-    if (shot && L) { const sway = 1.6 * shot.k; L = within([L[0] + Math.sin(t * 0.55) * sway, L[1] + Math.sin(t * 0.41 + 1) * sway, L[2] * (1 + 0.012 * shot.k * (shot.pulse || 0))]); }
+    if (shot && L) { const sway = 0.6 * shot.k; L = within([L[0] + Math.sin(t * 0.55) * sway, L[1] + Math.sin(t * 0.41 + 1) * sway, L[2] * (1 + 0.012 * shot.k * (shot.pulse || 0))]); }
     if (!pic && camT !== null && g.camera) { const [a, b, d] = g.camera; S && picture('bg', S[0]) ? cam(c, camT, [W / 2, H / 2 + (a[1] - H / 2) * 0.3, 1.0 + (a[2] - 1) * 0.3], [W / 2, H / 2 + (b[1] - H / 2) * 0.3, 1.0 + (b[2] - 1) * 0.3], d) : cam(c, camT, a, b, d); }
     if (pic && painted(c, id, vi, v, t, L, shot && L && [shot.lens[3], shot.lens[4]])) {
       if (shot) { const k = Math.max(W / pic.naturalWidth, H / pic.naturalHeight) * 1.015 * L[2], w = pic.naturalWidth * k, h = pic.naturalHeight * k; closeUp(c, shot.k, t, pic, { x: W / 2 + (W / 2 - L[0]) * L[2] - w / 2, y: H / 2 + (H / 2 - L[1]) * L[2] - h / 2, w, h }, W / 2 + (shot.lens[3] - L[0]) * L[2], H / 2 + (shot.lens[4] - L[1]) * L[2], Math.max(0, ...faces(`${id}-${vi}`).map(f => f[3])) * L[2]); }

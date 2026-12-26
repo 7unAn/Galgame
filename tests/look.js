@@ -47,7 +47,7 @@ async function open() {
     // 剧情会用到的图是不是都在包里
     const missing = await run(`const P = window.ART_PACK || {}, lack = [];
       for (const id of GAME.cgs) Scenes.CG[id].variants.forEach((_, i) => { if (!P.cg?.[id + '-' + i]) lack.push('cg/' + id + '-' + i); });
-      for (const id in GAME.actors) for (const w of ['', ...(GAME.wears?.[id] || [])]) for (const n of ['normal', 'smile', 'tender', 'laugh', 'shy', 'tease', 'serious', 'surprise', 'sad', 'closed', 'pout', 'sulk', 'jito', 'dizzy', 'dot', 'bliss', 'proud', 'panic', 'teary', 'talk1', 'talk2']) if (!P[id]?.[(w && w + '-') + n]) lack.push(id + '/' + (w && w + '-') + n);
+      for (const id in GAME.actors) for (const w of ['', ...(GAME.wears?.[id] || [])]) for (const n of ['normal', 'smile', 'tender', 'laugh', 'shy', 'tease', 'serious', 'surprise', 'sad', 'closed', 'pout', 'sulk', 'jito', 'dizzy', 'dot', 'bliss', 'proud', 'panic', 'teary']) if (!P[id]?.[(w && w + '-') + n]) lack.push(id + '/' + (w && w + '-') + n);
       return lack;`);
     console.log(missing.length ? `缺 ${missing.length} 张图：${missing.join('、')}` : '剧情用到的图都在包里');
     const ids = (only ? only.split(',') : await run('return [...GAME.cgs]')), names = await run('return Object.fromEntries(GAME.cgs.map(id => [id, Scenes.CG[id].title]))'); let n = 0;
