@@ -189,7 +189,7 @@
   }
   function start(label) { stash(); back = null; begin(labels[label]); }
   // 跳回回顾里的第 i 句，或者重新做那次选择。画面按剧本推演到当时；跳之前的进度留一份，可以再回来
-  function rewind(i) { const s = Script.trace(book, log[i][3], S.trail, log[i][4]); if (!s) return; back = snapshot(); transition(); land(s, log.slice(0, i)); toast(UNDO); }
+  function rewind(i) { const s = Script.trace(book, log[i][3], S.trail, log[i][4]); if (!s) return toast('剧本改过，这一句跳不回去了'); back = snapshot(); transition(); land(s, log.slice(0, i)); toast(UNDO); }
   const UNDO = '已跳回，在回顾的最下面可以回到刚才的进度';
   // 剧本改过以后，旧存档里的行号会对不上，改按台词原文找回最近的位置；找不到时返回 -1
   function locate(d) {
