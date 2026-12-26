@@ -132,7 +132,7 @@
       else if (o.op === 'cg') for (const s of ['', '-closed']) keys.push(`cg/${o.args[0]}-${o.args[1] || 0}${s}`);
     }
     Scenes.warm([...new Set(keys)].filter(k => { const [g, n] = k.split('/'); return P[g] && P[g][n]; }));
-    if (window.Later) { const end = ops.findIndex((o, i) => i >= S.pc && o.op === 'ending'); Later.soon(ops.slice(S.pc, Math.min(end, S.pc + 60)).flatMap(lacks)); } // 接下来要用的图片包先载
+    if (window.Later) { const end = ops.findIndex((o, i) => i >= S.pc && o.op === 'ending'); const next = ops.slice(S.pc, Math.min(end, S.pc + 60)); Later.soon(next.flatMap(lacks)); Later.speak(next.map(o => o.ja && voices[o.who + o.text])); } // 接下来要用的图片包和语音包先载
     if (window.VOICE_ENV) Sound.Voice.prepare(ops.slice(S.pc + 1, S.pc + 9).filter(o => o.op === 'say').map(o => voiceOf(o.who, o.text)).filter(Boolean).slice(0, 2));
   }
   // 换成夸张表情时配一个小音效
