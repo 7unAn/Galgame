@@ -114,7 +114,7 @@
   const snapshot = () => JSON.parse(JSON.stringify({ S, log, text: line ? line.full : '', time: Date.now(), edition: EDITION }));
   const voices = {}; for (const o of ops) if (o.ja) voices[o.who + o.text] = GAME.voiceBase + byName[o.who] + '/' + Script.voiceId(byName[o.who], o.ja) + '.mp3';
   // env.js 里登记了配好音的台词；没登记的句子不去读取，方便分批配音
-  const voiceOf = (who, text) => { const v = voices[who + text], E = window.VOICE_ENV; return v && (!E || E[v.split('/').pop().slice(0, -4)]) ? v : null; };
+  const voiceOf = (who, text) => { const v = voices[who + text], E = window.VOICE_ENV; return v && (!E || E[v.split('/').pop().slice(0, -4)]) && !(window.Later && Later.voiceWait(v)) ? v : null; };
   // 提前解码接下来几句要用的图片，载入接下来两句语音
   function ahead() {
     const keys = [], P = window.ART_PACK || {}, wear = { ...S.wear }, sprite = (id, name) => keys.push(`${id}/${(P[id] || {})[wear[id] + '-normal'] ? wear[id] + '-' : ''}${name}`);

@@ -60,18 +60,22 @@
   // 逐句语音：文件不存在时静默跳过，连续两次失败后本次不再尝试
   let voiceEl = null, misses = 0; const ready = new Map();
   const duck = on => { if (ac) bgmBus.gain.setTargetAtTime(vol.bgm * (on ? 0.6 : 1), ac.currentTime, on ? 0.12 : 0.5); }; // 说话时音乐轻一点
+  // 在线版把每个人的语音合成一个文件（tools/voice-pack.py），编号对应 base64；包里没有的，照旧读单独的 mp3
+  const idOf = src => src.split('/').pop().replace(/\.\w+$/, '');
+  const open = src => { const id = idOf(src), b = (window.VOICE_PACK || {})[id], a = new Audio(); a.voice = id; a.preload = 'auto'; a.src = b ? URL.createObjectURL(new Blob([Uint8Array.from(atob(b), c => c.charCodeAt(0))], { type: 'audio/mpeg' })) : src; return a; };
+  const close = a => { if (a && a.src.startsWith('blob:')) URL.revokeObjectURL(a.src); };
   const Voice = {
     play(src) {
-      Voice.stop(); if (misses > 1) return; const a = voiceEl = ready.get(src) || new Audio(src), end = () => { if (voiceEl === a) { voiceEl = null; duck(false); } }; ready.delete(src);
+      Voice.stop(); if (misses > 1) return; const a = voiceEl = ready.get(src) || open(src), end = () => { close(a); if (voiceEl === a) { voiceEl = null; duck(false); } }; ready.delete(src);
       a.volume = vol.voice; a.onerror = () => { misses++; end(); }; a.onplaying = () => { misses = 0; duck(true); }; a.onended = end; a.play().catch(end);
     },
     // 提前载入接下来几句，点击后马上能听到
-    prepare(list) { for (const src of list) if (!ready.has(src)) { const a = new Audio(); a.preload = 'auto'; a.src = src; ready.set(src, a); } while (ready.size > 8) ready.delete(ready.keys().next().value); },
+    prepare(list) { for (const src of list) if (!ready.has(src)) ready.set(src, open(src)); while (ready.size > 8) { const k = ready.keys().next().value; close(ready.get(k)); ready.delete(k); } },
     // 点得快、话没说完时，用不到 0.1 秒收住，不会“啪”地断掉
-    stop() { if (!voiceEl) return; const a = voiceEl, v = a.volume; let k = 6; voiceEl = null; duck(false); const id = setInterval(() => { if (--k > 0) a.volume = v * k / 6; else { a.pause(); clearInterval(id); } }, 14); },
+    stop() { if (!voiceEl) return; const a = voiceEl, v = a.volume; let k = 6; voiceEl = null; duck(false); const id = setInterval(() => { if (--k > 0) a.volume = v * k / 6; else { a.pause(); close(a); clearInterval(id); } }, 14); },
     busy: () => !!voiceEl,
     // 当前音量 0 到 1，供口型使用；数据由 tools/voice-env.py 生成，每秒 20 个，没有时返回 null
-    level() { if (!voiceEl) return null; const e = (window.VOICE_ENV || {})[voiceEl.src.split('/').pop().replace(/\.\w+$/, '')]; return e ? (parseInt(e[Math.floor(voiceEl.currentTime * 20)] || '0', 36) || 0) / 35 : null; },
+    level() { if (!voiceEl) return null; const e = (window.VOICE_ENV || {})[voiceEl.voice]; return e ? (parseInt(e[Math.floor(voiceEl.currentTime * 20)] || '0', 36) || 0) / 35 : null; },
   };
   window.Sound = { Voice, init, play, setVol, se(id) { if (ac && ac.state === 'running' && SE[id]) SE[id](); }, SE_IDS: Object.keys(SE), BGM_IDS: Object.keys(TRACKS) };
 })();
