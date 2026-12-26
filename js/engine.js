@@ -14,7 +14,7 @@
   const saveProg = () => store.set('prog', prog);
   const hash = s => { let h = 5381; for (let i = 0; i < s.length; i++) h = (h * 33 ^ s.charCodeAt(i)) >>> 0; return h.toString(36); }, EDITION = hash(GAME.story.replace(/^@node .*\n/gm, '')); // 剧本版本，存档用；流程图的标记不算剧情
 
-  let mode = 'title', S = null, line = null, waiting = null, auto = false, skip = false, ctrl = false, busy = false, runId = 0, log = [], back = null, autoAt = 0; // back：跳转之前的进度
+  let mode = 'title', S = null, line = null, waiting = null, auto = false, skip = false, ctrl = false, busy = false, runId = 0, log = [], back = null, autoAt = 0, hold = false; // back：跳转之前的进度；hold：读档或跳转后，画面要用的图还没到，先不画
 
   // ---------- 画面 ----------
   const screen = $('#view'), ctx = screen.getContext('2d'), prev = document.createElement('canvas');
@@ -50,7 +50,7 @@
       ctx.restore();
     } else if (mode === 'title') {
       GAME.title(ctx, now);
-    } else if (S) {
+    } else if (S && !hold) {
       const speaking = line && (line.shown < line.full.length || Sound.Voice.busy()) ? byName[line.who] : null; bgT += dt; cgT += dt;
       if (S.cg) Scenes.drawCG(ctx, S.cg[0], S.cg[1], now, cgT, speaking || null, aim(dt, { cg: S.cg, shot: S.shot, t: cgT }), S.shut);
       else {
@@ -92,16 +92,22 @@
   };
   const hush = () => { $('#play').classList.add('acting'); $('#name').textContent = $('#text').textContent = ''; $('#mark').className = ''; }; // 黑幕、章节卡和结局时收起对话框
   // 后载入的图片包还没到时，先等这一段要用的；等太久就不等了，用拼出来的画面接着演
-  const lacks = o => (!window.Later ? null : o.op === 'cg' && o.args[0] !== 'off' ? Later.miss('cg', `${o.args[0]}-${o.args[1] || 0}`) : o.op === 'wear' && o.args[1] !== 'default' ? Later.miss(o.args[0], o.args[1] + '-normal') : null);
+  const clothed = (id, s = S) => { const w = (s.wear || {})[id], n = w && w + '-normal'; return (n && Later.miss(id, n)) || (n && ((window.ART_PACK || {})[id] || {})[n] ? null : Later.miss(id, 'normal')); };
+  const staged = (s = S) => [Later.miss('bg', s.bg), ...s.chars.map(ch => clothed(ch.id, s))]; // 不在 CG 里时，画面上的背景和立绘
+  const NEEDS = {
+    bg: ([id]) => [Later.miss('bg', id)], show: ([id]) => [clothed(id)], wear: ([id, set]) => (set === 'default' ? [] : [Later.miss(id, set + '-normal')]),
+    cg: ([id, v = 0]) => (id === 'off' ? staged() : [Later.miss('cg', `${id}-${v}`)]),
+  };
+  const lacks = o => (window.Later && NEEDS[o.op] ? NEEDS[o.op](o.args).filter(Boolean) : []);
   const loading = on => { const tip = $('#wait'); if (tip) tip.hidden = !on; }; // 《雨停之前》的页面没有这条提示
   async function wait(files, token) { hush(); loading(true); await Promise.all(files.map(Later.need)); if (token === runId) loading(false); }
   async function run() {
     const token = ++runId; busy = true; line = null; waiting = null; $('#choices').replaceChildren(); $('#mark').className = ''; loading(false); if (window.Roam) Roam.close();
-    const late = window.Later ? [...(S.cg ? [Later.miss('cg', S.cg.join('-'))] : []), ...Object.entries(S.wear || {}).map(([id, w]) => w && Later.miss(id, w + '-normal'))].filter(Boolean) : []; if (late.length) { await wait(late, token); if (token !== runId) return; }
+    const late = !window.Later ? [] : (S.cg ? [Later.miss('cg', S.cg.join('-'))] : staged()).filter(Boolean); hold = late.length > 0; if (hold) { await wait(late, token); if (token !== runId) return; hold = false; }
     while (token === runId) {
       const o = ops[S.pc]; if (!o) return toTitle();
       const part = CHAPTERS.find(c => labels[c[0]] === S.pc); if (part && !prog.ch[part[0]]) { prog.ch[part[0]] = 1; saveProg(); }
-      const miss = lacks(o); if (miss) { await wait([miss], token); if (token !== runId) return; }
+      const miss = lacks(o); if (miss.length) { await wait(miss, token); if (token !== runId) return; }
       // 自由线：地图、地点、小游戏由 js/roam.js 接管，玩家做完以后再接着演
       if (window.Roam && Roam.takes(o)) { waiting = o; busy = false; skip = false; bar(); $('#play').classList.remove('acting'); store.set('auto', snapshot()); Roam.open(o, S, (r, note) => { if (waiting !== o) return; Sound.se('click'); if (note) log.push(['', note, 1, -1]); if (r.at || r.to === 'free_hub') transition(); Roam.settle(book, S, o, r); run(); }); return; }
       if (o.op === 'say') { say(o); busy = false; return; }
@@ -126,6 +132,7 @@
       else if (o.op === 'cg') for (const s of ['', '-closed', '-talk']) keys.push(`cg/${o.args[0]}-${o.args[1] || 0}${s}`);
     }
     Scenes.warm([...new Set(keys)].filter(k => { const [g, n] = k.split('/'); return P[g] && P[g][n]; }));
+    if (window.Later) { const end = ops.findIndex((o, i) => i >= S.pc && o.op === 'ending'); Later.soon(ops.slice(S.pc, Math.min(end, S.pc + 60)).flatMap(lacks)); } // 接下来要用的图片包先载
     if (window.VOICE_ENV) Sound.Voice.prepare(ops.slice(S.pc + 1, S.pc + 9).filter(o => o.op === 'say').map(o => voiceOf(o.who, o.text)).filter(Boolean).slice(0, 2));
   }
   // 换成夸张表情时配一个小音效
@@ -305,11 +312,11 @@
     // 同一段的卡片和详情共用一次绘制。只保留最新的详情，重试等候时让其他段先画。
     const jobs = new Map(), retry = [300, 900, 2700], controller = new AbortController(), later = window.Later;
     const live = () => !controller.signal.aborted && !$('#panel').hidden && box.isConnected;
-    // 等待后台 CG 包时不轮询，也不消耗绘制次数。全部结束后允许用拼图回退。
+    // 等待后台图片包（CG、背景、立绘）时不轮询，也不消耗绘制次数。全部结束后允许用拼图回退。
     function ready(job) {
       if (!job || job.timer != null) return false;
-      const cg = job.scene?.cg;
-      return !cg || !later?.watch || !!window.ART_PACK?.cg?.[cg.join('-')] || later.done();
+      const { scene } = job, cg = scene?.cg; if (!scene || !later?.watch || later.done()) return true;
+      return cg ? !!window.ART_PACK?.cg?.[cg.join('-')] : !staged(scene).some(Boolean);
     }
     let selected, preview, drawing = false;
     async function draw() {
@@ -442,5 +449,7 @@
   }
   window.addEventListener('resize', fit); fit();
   Sound.setVol({ bgm: conf.bgm, se: conf.se, voice: conf.voice }); Sound.play(GAME.titleBgm); refreshTitle(); if (CustomCG.errors.length) toast(CustomCG.errors[0]);
-  Scenes.preload().then(() => { const tip = $('#loading'); if (tip) tip.remove(); for (const b of $('#title').querySelectorAll('button')) b.disabled = false; refreshTitle(); requestAnimationFrame(paint); });
+  // 标题图好了就能开始；流程图和鉴赏要用到背景和立绘，等它们到了再亮
+  const light = all => { for (const b of $('#title').querySelectorAll('button')) b.disabled = !all && ['flow', 'gallery'].includes(b.dataset.act); refreshTitle(); const tip = $('#loading'); if (tip && all) tip.remove(); else if (tip) tip.textContent = '可以开始了。其余画面在后台载入，流程和鉴赏稍后会亮。'; };
+  Scenes.preload().then(() => { const rest = window.Later && Later.ready; light(!rest); requestAnimationFrame(paint); if (rest) rest.then(() => light(true)); });
 })();

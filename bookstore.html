@@ -20,7 +20,7 @@
       <button disabled data-act="new">开始游戏</button><button disabled data-act="roam">自由行动</button><button disabled data-act="continue">继续游戏</button><button disabled data-act="load">读取存档</button>
       <button disabled data-act="flow">流程与章节</button><button disabled data-act="gallery">CG 与人物鉴赏</button><button disabled data-act="config">设置</button>
     </nav>
-    <p id="loading">正在载入画面 <b>0 / 5</b>，一共约 33 MB，载完按钮就会亮起来……</p>
+    <p id="loading">正在载入画面……</p>
     <small>本作登场角色均为成年人，故事与人物纯属虚构<br>语音合成：AI声優-金苗（知遥）　音声素材：あみたろの声素材工房 https://amitaro.net/（星禾、木绵）</small>
   </section>
   <section id="play" hidden>
@@ -41,18 +41,13 @@
 </div>
 <button id="turn" data-act="turn">旋转画面</button>
 <script>
-  // 图片包比较大，每载入一个就更新进度；标题出来以后才载入的，到了就补上
-  let packs = 0;
+  // 标题出来以后，图片包由 js/later.js 在后台载入，每到一个就补上
   document.addEventListener('load', e => {
     if (!/\/assets\/(xu|xinghe|sumian|bg|cg|wear)\//.test(e.target.src || '')) return;
-    const tip = document.querySelector('#loading b'); if (tip) tip.textContent = `${packs = Math.min(5, packs + 1)} / 5`; if (window.Scenes) Scenes.preload();
+    if (window.Scenes) Scenes.preload();
   }, true);
 </script>
 <script src="js/art.js"></script>
-<script src="assets/xu/pack.js"></script>
-<script src="assets/xinghe/pack.js"></script>
-<script src="assets/sumian/pack.js"></script>
-<script src="assets/bg/pack.js"></script>
 <script src="assets/cg/title.js"></script>
 <script src="assets/voice/env.js"></script>
 <script src="js/cg-art.js"></script>

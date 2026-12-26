@@ -77,11 +77,16 @@
   const pack = group => (window.ART_PACK || {})[group], images = {};
   function load(key) {
     const [group, name] = key.split('/'), src = (pack(group) || {})[name];
-    if (!images[key] && src) { images[key] = new Image(); images[key].src = src; } return images[key];
+    if (!images[key] && src) { // 换成二进制再交给浏览器，读好以后放掉包里那一大段文字，省一半以上的内存；换不成时照旧用文字
+      const im = images[key] = new Image(); let url = src;
+      try { const raw = atob(src.slice(src.indexOf(',') + 1)), bytes = new Uint8Array(raw.length); for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i); url = URL.createObjectURL(new Blob([bytes], { type: src.slice(5, src.indexOf(';')) })); } catch (e) { /* 用原来的 */ }
+      im.onload = () => { im.onload = im.onerror = null; if (url !== src) URL.revokeObjectURL(url); pack(group)[name] = true; }; im.onerror = () => { im.onerror = null; if (url !== src) im.src = src; }; im.src = url;
+    }
+    return images[key];
   }
   function picture(group, name) { const im = load(group + '/' + name); return im && im.complete && im.naturalWidth ? im : null; }
   // 启动时建好全部图片，先解码常用的几张；其余由 warm 在用到之前解码，避免换表情时卡顿。后到的图片包载入后再调用一次，只补新图
-  const decoding = new Map();
+  const decoding = new Map(), early = new Set();
   function decode(key) {
     const im = load(key); if (!im) return;
     if (!decoding.has(key)) decoding.set(key, im.decode()
@@ -90,10 +95,10 @@
     return decoding.get(key);
   }
   function preload() {
-    const keys = []; for (const g in window.ART_PACK || {}) for (const n in window.ART_PACK[g]) { load(g + '/' + n); if (['normal', 'smile', 'closed', 'talk1', 'talk2', 'surprise', 'bookshop', 'street', 'title-0', 'title-0-closed'].includes(n)) keys.push(g + '/' + n); }
-    return Promise.all(keys.map(decode));
+    const keys = []; for (const g in window.ART_PACK || {}) for (const n in window.ART_PACK[g]) { load(g + '/' + n); if (['normal', 'smile', 'closed', 'talk1', 'talk2', 'surprise', 'bookshop', 'street', 'title-0', 'title-0-closed'].includes(n) && !early.has(g + '/' + n)) { keys.push(g + '/' + n); early.add(g + '/' + n); } }
+    return Promise.all(keys.map(decode)); // 每到一个图片包都会来一次，解过的不再解
   }
-  function warm(keys) { for (const k of keys) decode(k); }
+  function warm(keys) { return Promise.all(keys.map(decode)); }
   // 某个表情没有画时，用最接近的一张代替；换装的图片命名为「服装-表情」，没有这套服装时穿原来的
   function named(id, expr, wear) {
     const P = pack(id), A = Art.CHARS[id].art; if (!P || !A) return null;

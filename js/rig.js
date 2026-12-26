@@ -80,10 +80,11 @@
   }
   /** 画布的逻辑尺寸与像素倍率；窗口变化时由 scenes.js 调用 */
   function resize(w, h, q) { view = [w, h, q]; if (cv) { cv.width = Math.round(w * q); cv.height = Math.round(h * q); } }
-  // 贴图占显存，只保留最近用过的若干张
+  // 贴图占显存，只保留最近用过的若干张。三个人同时在场最多用到 15 张，手机上留 16 张
+  const KEEP = window.matchMedia && matchMedia('(pointer: coarse)').matches ? 16 : 24;
   function texture(im) {
     if (textures.has(im)) { const x = textures.get(im); textures.delete(im); textures.set(im, x); return x; }
-    if (textures.size >= 24) { const [old, x] = textures.entries().next().value; gl.deleteTexture(x); textures.delete(old); }
+    if (textures.size >= KEEP) { const [old, x] = textures.entries().next().value; gl.deleteTexture(x); textures.delete(old); }
     const x = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, x); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, im); gl.generateMipmap(gl.TEXTURE_2D);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);

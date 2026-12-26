@@ -310,3 +310,24 @@ test('闭眼差分解码失败时不画半成品，重试成功后再合成', as
   assert.equal(await freeze(), true); assert.deepEqual(steps, ['base', 'clip', 'lid']);
   assert.equal(lids, 2); assert.equal(timers.size, 0);
 });
+
+test('背景和立绘的包也在后台：没到之前不画、不计次数、不轮询，到了自动补画', async () => {
+  const { w, run, act, timers } = setup(), calls = [];
+  run('later.js');
+  w.Scenes.freeze = (c, s) => { if (!s.cg) calls.push(s.pc); return true; };
+  act('flow'); await flush();
+  const last = () => w.document.body.children.at(-1);
+  assert.equal(calls.length, 0); assert.equal(timers.size, 0);
+  for (const g of ['bg', 'xinghe', 'sumian', 'xu']) { assert.equal(last().src, `assets/${g}/pack.js`); last().onload(); await flush(); }
+  assert.ok(calls.length); assert.equal(new Set(calls).size, calls.length); assert.equal(timers.size, 0);
+});
+
+test('后台载入：剧情接下来要用的包排到最前；有人在等的包没下完时不开始下别的', async () => {
+  const { w, run } = setup(); run('later.js');
+  const all = w.document.body.children, src = () => all.map(s => s.src), at = p => all.find(s => s.src === p);
+  w.Later.soon([w.Later.miss('cg', 'fitting-0')]); at('assets/bg/pack.js').onload(); await flush();
+  assert.equal(src().at(-1), 'assets/cg/pack2.js');
+  w.Later.need(w.Later.miss('xu', 'normal')); await flush(); assert.equal(src().at(-1), 'assets/xu/pack.js');
+  const n = all.length; at('assets/cg/pack2.js').onload(); await flush(); assert.equal(all.length, n);
+  at('assets/xu/pack.js').onerror(); await flush(); assert.equal(src().at(-1), 'assets/xinghe/pack.js');
+});

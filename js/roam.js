@@ -9,12 +9,12 @@
   // ---------- 地点 ----------
   // xy 是地图上卡片的中心；stand 是一个人在这里时站的位置，不挡住物件；bg 按上午、傍晚、深夜写，null 表示这个时段不开门；looks 是可以点的物件 [x, y, 名称, 标签, 已拿过之后的标签]
   const PLACES = {
-    atelier: { name: '星禾的工作间', stand: 640, xy: [438, 262], bg: [null, 'atelier', 'atelier'], shut: '上午在补觉', looks: [[980, 300, '人台', 'look_trunk'], [1040, 190, '星星灯', 'look_lights'], [250, 330, '缝纫机', 'look_sewing', 'look_sewing2', 'it_star']] },
+    atelier: { name: '星禾的工作间', stand: 640, xy: [438, 262], bg: [null, 'atelier', 'atelier'], shut: '上午没有人', looks: [[980, 300, '人台', 'look_trunk'], [1040, 190, '星星灯', 'look_lights'], [250, 330, '缝纫机', 'look_sewing', 'look_sewing2', 'it_star']] },
     kotatsu: { name: '合租客厅', stand: 1050, xy: [640, 262], bg: [null, 'kotatsu', 'kotatsu'], shut: '上午没有人', looks: [[330, 330, '橘子山', 'look_orange'], [790, 330, '院子', 'look_garden']] },
     bookshop: { name: '夜航书店', stand: 390, xy: [438, 448], bg: [null, null, 'bookshop'], shut: '晚上九点开门', looks: [[720, 440, '铁炉', 'look_stove'], [860, 250, '第三排书架', 'look_shelf', 'look_shelf2', 'it_pen']] },
     cafe: { name: '喫茶「白昼」', stand: 680, xy: [640, 448], bg: ['cafe_day', 'cafe', 'cafe'], looks: [[245, 270, '虹吸壶', 'look_siphon'], [352, 128, '彩色玻璃灯', 'look_glass'], [1090, 420, '靠窗的座位', 'look_seat']] },
     street: { name: '书店街', stand: 950, xy: [900, 470], bg: [null, 'street', 'street'], shut: '上午在扫雪', looks: [[620, 380, '自动贩卖机', 'look_vending'], [548, 420, '邮筒', 'look_post'], [90, 460, '南天竹', 'look_plant']] },
-    stage: { name: '雪灯祭广场', stand: 970, xy: [900, 262], bg: [null, 'stage', 'stage'], shut: '上午在搭台', looks: [[90, 380, '雪灯笼', 'look_lantern'], [650, 330, '舞台', 'look_stage0', 'look_stage', 'day']] },
+    stage: { name: '雪灯祭广场', stand: 970, xy: [900, 262], bg: [null, 'stage', 'stage'], shut: '傍晚才点灯', looks: [[90, 380, '雪灯笼', 'look_lantern'], [650, 330, '舞台', 'look_stage0', 'look_stage', 'day']] },
     shrine: { name: '冬灯神社', stand: 1010, xy: [1130, 180], bg: ['shrine', null, null], shut: '天黑后路滑', looks: [[760, 150, '鸟居', 'look_torii'], [430, 350, '石灯笼', 'look_yuzu', 'look_yuzu2', 'it_yuzu'], [225, 300, '二号线电车', 'look_tram']] },
     workshop: { name: '活版印刷所', stand: 610, xy: [1130, 530], bg: ['workshop', null, null], shut: '只开上午', looks: [[170, 260, '铅字架', 'look_type'], [1080, 400, '手摇印刷机', 'look_press'], [900, 90, '晾着的样张', 'look_paper']] },
   };
@@ -51,6 +51,8 @@
     if (next && next[0] === at && next[1].includes(slot % 3)) return [`${id}_side${n + 1}`, true];
     return [`amb_${SHORT[id]}_${id === 'sumian' && at === 'cafe' && slot % 3 === 2 ? 'night' : AMB[id][at]}`, false];
   }
+  // 剩下的时段里，她还会不会去那个地方
+  const missed = (v, id, i) => { const [place, parts] = TALES[id][i]; return !PLAN.some((p, s) => s >= (v.slot || 0) && p[id] === place && parts.includes(s % 3)); };
   const trial = v => slotOf(v) === 7;
   const hasTale = (v, id) => trial(v) ? !v.pud : talk(v, id)[1];
   // 最后一晚：支线读过两章以上的人会等你
@@ -163,7 +165,7 @@
     const v = S.vars, names = Script.parse(window.ROAM_STORY).nodes, tale = l => names.find(n => n.pc >= parsed.labels[l]); // 章节名取自剧本里的 @node
     const pages = Object.keys(NAMES).map(id => {
       const [k, h] = KEYS[id], n = v[k] || 0, love = Math.min(10, v[h] || 0), d = el('div', 'leaf', el('header', '', head(id, null, 120), el('div', '', el('h4', '', Art.CHARS[id].name === NAMES[id] ? NAMES[id] : NAMES[id]), el('span', 'love', '♥'.repeat(love), el('i', '', '♥'.repeat(10 - love))))),
-        ...TALES[id].map((_, i) => { const node = tale(`${id}_side${i + 1}`); return i < n ? el('p', 'done', el('b', '', node.name), node.note) : i === n ? el('p', 'next', el('b', '', '下一章'), HINTS[id][i]) : el('p', 'lock', el('b', '', '？'), '读完上一章以后出现'); }), el('p', n >= 2 ? 'next' : 'lock', el('b', '', '最后一晚'), n >= 2 ? '她会等你。' : '读完两章以后，她会等你。'));
+        ...TALES[id].map((_, i) => { const node = tale(`${id}_side${i + 1}`); return i < n ? el('p', 'done', el('b', '', node.name), node.note) : i === n ? el('p', 'next', el('b', '', '下一章'), missed(v, id, i) ? '这一次错过了时间，下次早一点来。' : HINTS[id][i]) : el('p', 'lock', el('b', '', '？'), '读完上一章以后出现'); }), el('p', n >= 2 ? 'next' : 'lock', el('b', '', '最后一晚'), n >= 2 ? '她会等你。' : '读完两章以后，她会等你。'));
       d.style.setProperty('--c', GAME.colors[id]); return d;
     });
     const keep = [['it_pen', '刻着 C 的铅笔头'], ['it_star', '写着「搭档备用」的星星别针'], ['it_yuzu', '早市大叔送的柚子']].map(([k, n]) => el('li', v[k] ? 'got' : '', v[k] ? n : '还没有找到')); if (v.card) keep.push(el('li', 'got', `一张卡片：「${v.card}」`));
