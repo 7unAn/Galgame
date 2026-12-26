@@ -38,7 +38,7 @@ function setup(current = -1, unlocked = true) {
   let id = 0;
   const make = () => new Element(), lookup = q => root[q] ||= Object.assign(make(), { root: true });
   const w = {
-    console: { ...console, warn: noop }, AbortController, requestAnimationFrame: noop, addEventListener: noop,
+    console: { ...console, warn: noop }, AbortController, Event, EventTarget, requestAnimationFrame: noop, addEventListener: noop,
     document: { documentElement: { clientWidth: 1280, clientHeight: 720 }, body: make(), createElement: make,
       createElementNS: make, querySelector: q => q === '#loading' ? null : lookup(q), addEventListener: (k, f) => events[k] = f },
     localStorage: { getItem: k => JSON.stringify(save[k] ?? null) },
@@ -63,7 +63,7 @@ function setup(current = -1, unlocked = true) {
     assert.ok(batch.length); for (const t of batch) { assert.equal(t.ms, ms); t.fn(); }
     await flush();
   }
-  return { w, act, cards, preview, pcs, timers, tick };
+  return { w, act, cards, preview, pcs, timers, tick, run };
 }
 
 test('永久缺图：每段共四次，重复点击不重置预算，耗尽后定时器清零', async () => {
@@ -196,4 +196,117 @@ test('真实 freeze：闭着眼的画面先画整张平常图，闭眼图只贴�
   assert.equal(await w.Scenes.freeze(c, { cg: ['page', 0], shut: true }), true);
   assert.deepEqual(steps, ['open', 'eye', 'eye', 'clip', 'shut', 'restore']);
   steps.length = 0; assert.equal(await w.Scenes.freeze(c, { cg: ['page', 0] }), true); assert.deepEqual(steps, ['open']);
+});
+
+test('闭眼：图片包未到返回 false，没有闭眼差分时只画底图', async () => {
+  const { w, timers } = setup(), cv = new Element(), state = { cg: ['page', 0], shut: true };
+  const freeze = () => w.Scenes.freeze(cv.getContext(), state);
+  assert.equal(await freeze(), false);
+  w.ART_PACK = { cg: { 'page-0': 'base' } };
+  w.Image = class { async decode() { this.complete = true; this.naturalWidth = this.naturalHeight = 16; } };
+  assert.equal(await freeze(), true);
+  assert.deepEqual(cv.copies.map(im => im.src), ['base']); assert.equal(timers.size, 0);
+});
+
+test('已取消的缩略图不能进入缺图时的拼图回退', async () => {
+  const { w } = setup(), abort = new AbortController();
+  w.Later = { done: () => true };
+  let draws = 0;
+  w.Scenes.CG.page.draw = () => draws++;
+  const c = { save: noop, restore: noop, beginPath: noop, rect: noop, clip: noop };
+  const state = { cg: ['page', 0], shut: true };
+  abort.abort();
+  assert.equal(await w.Scenes.freeze(c, state, abort.signal), false); assert.equal(draws, 0);
+  assert.equal(await w.Scenes.freeze(c, state), true); assert.equal(draws, 1);
+});
+
+test('火锅三人闭眼：预载和两个等待共用两张图，取消后只为另一个裁剪六只眼睛', async () => {
+  const { w, run, timers } = setup(), abort = new AbortController(), steps = [], calls = [];
+  run('cg-art.js');
+  w.ART_PACK = { cg: { 'hotpot-0': 'base', 'hotpot-0-closed': 'lid' } };
+  let release;
+  w.Image = class {
+    async decode() {
+      calls.push(this.src);
+      if (this.src === 'lid') await new Promise(r => release = r);
+      this.complete = true; this.naturalWidth = 1672; this.naturalHeight = 941;
+    }
+  };
+  const c = { save: noop, restore: noop, beginPath: noop, moveTo: noop, drawImage: im => steps.push(im.src),
+    ellipse: () => steps.push('eye'), clip: () => steps.push('clip') };
+  const freeze = signal => w.Scenes.freeze(c, { cg: ['hotpot', 0], shut: true }, signal);
+  w.Scenes.warm(['cg/hotpot-0', 'cg/hotpot-0-closed']);
+  const old = freeze(abort.signal), current = freeze();
+  abort.abort(); assert.equal(await old, false); assert.deepEqual(steps, []);
+  release(); assert.equal(await current, true);
+  assert.deepEqual(calls, ['base', 'lid']);
+  assert.deepEqual(steps, ['base', ...Array(6).fill('eye'), 'clip', 'lid']); assert.equal(timers.size, 0);
+});
+
+test('后台包卡住时，已到的 CG 解码失败仍只试四次，其他包到达不重置预算', async () => {
+  const { w, run, act, timers, tick, cards } = setup();
+  run('later.js');
+  w.ART_PACK = { cg: { 'page-0': 'broken' } };
+  let attempts = 0;
+  const freeze = w.Scenes.freeze;
+  w.Scenes.freeze = (c, s, signal) => s.cg?.join('-') === 'page-0' ? freeze(c, s, signal) : true;
+  w.Image = class { async decode() { attempts++; throw Error('bad image'); } };
+  act('flow'); await flush();
+  for (const delay of [300, 900, 2700]) await tick(delay);
+  assert.equal(attempts, 4); assert.equal(timers.size, 0);
+  w.document.body.children.at(-1).onload(); cards()[2].click(); await flush();
+  assert.equal(attempts, 4); assert.equal(timers.size, 0);
+});
+
+test('后台包迟到：无轮询，包到时唤醒当前面板，关闭的面板不回写', async () => {
+  const { w, run, act, cards, preview, timers } = setup();
+  run('later.js');
+  const freeze = w.Scenes.freeze;
+  w.Scenes.freeze = (c, s, signal) => s.cg?.join('-') === 'page-0' ? freeze(c, s, signal) : true;
+  w.Image = class { async decode() { this.complete = true; this.naturalWidth = this.naturalHeight = 16; } };
+  act('flow'); await flush(); cards()[2].click(); const old = preview();
+  act('close'); act('flow'); await flush(); cards()[2].click();
+  const last = () => w.document.body.children.at(-1);
+  last().onload(); await flush(); // 样音包
+  assert.equal(timers.size, 0); assert.equal(preview().copies.length, 0);
+  w.ART_PACK = { cg: { 'page-0': 'base' } };
+  last().onload(); await flush();
+  assert.equal(old.copies.length, 0); assert.equal(preview().copies.length, 1);
+  assert.equal(preview().copies[0], cards()[2].children[0].copies[0]); assert.equal(timers.size, 0);
+});
+
+test('所有后台包都报错后，等待中的 CG 仍走拼图回退，且只绘制一次', async () => {
+  const { w, run, act, cards, preview, timers } = setup();
+  run('later.js');
+  const freeze = w.Scenes.freeze;
+  let draws = 0;
+  w.Scenes.CG.page.draw = () => draws++;
+  w.Scenes.freeze = (c, s, signal) => s.cg?.join('-') === 'page-0'
+    ? freeze({ save: noop, restore: noop, beginPath: noop, rect: noop, clip: noop }, s, signal) : true;
+  act('flow'); await flush(); cards()[2].click();
+  for (let i = 0; i <= w.Later.FILES.length; i++) {
+    assert.equal(draws, 0);
+    w.document.body.children.at(-1).onerror(); await flush();
+  }
+  assert.ok(w.Later.done()); assert.equal(draws, 1); assert.equal(timers.size, 0);
+  assert.equal(preview().copies.length, 1); assert.equal(preview().copies[0], cards()[2].children[0].copies[0]);
+});
+
+test('闭眼差分解码失败时不画半成品，重试成功后再合成', async () => {
+  const { w, run, timers } = setup(), steps = [];
+  run('cg-art.js');
+  w.ART_PACK = { cg: { 'morning-0': 'base', 'morning-0-closed': 'lid' } };
+  let lids = 0;
+  w.Image = class {
+    async decode() {
+      if (this.src === 'lid' && ++lids === 1) throw Error('decode');
+      this.complete = true; this.naturalWidth = 1672; this.naturalHeight = 941;
+    }
+  };
+  const c = { save: noop, restore: noop, beginPath: noop, moveTo: noop, ellipse: noop,
+    drawImage: im => steps.push(im.src), clip: () => steps.push('clip') };
+  const freeze = () => w.Scenes.freeze(c, { cg: ['morning', 0], shut: true });
+  assert.equal(await freeze(), false); assert.deepEqual(steps, []);
+  assert.equal(await freeze(), true); assert.deepEqual(steps, ['base', 'clip', 'lid']);
+  assert.equal(lids, 2); assert.equal(timers.size, 0);
 });
