@@ -26,7 +26,7 @@
   // 眼皮：上眼皮带着睫毛线落到闭眼的位置，下眼皮最后才合上
   float upper(vec4 r, vec2 q, float top, float l) { float x = q.x / max(r.z, 1.0); return mix(top, r.w * 0.35, l) + r.w * 0.25 * x * x * (1.0 - l); }
   float closing(vec4 r, float a, float top, float l) {
-    vec2 q = local(r, a); float soft = max(1.5, r.w * 0.11), up = upper(r, q, top, l), lo = mix(r.w * 1.3, r.w * 0.35, smoothstep(0.5, 1.0, l));
+    vec2 q = local(r, a); float soft = max(1.5, r.w * 0.11), up = upper(r, q, top, l), lo = mix(r.w * 1.3, r.w * 0.35, smoothstep(0.74, 1.0, l));
     return area(r, a, 0.8) * (1.0 - smoothstep(up - soft, up + soft, q.y) * (1.0 - smoothstep(lo - soft, lo + soft, q.y)) * (1.0 - smoothstep(0.82, 0.96, l)));
   }
   float lash(vec4 r, float a, float top, float l) { vec2 q = local(r, a); float x = q.x / max(r.z, 1.0); return area(r, a, 0.8) * (1.0 - smoothstep(0.0, max(2.2, min(r.w * 0.17, r.z * 0.1)), abs(q.y - upper(r, q, top, l)))) * smoothstep(0.3, 0.45, l) * (1.0 - smoothstep(0.7, 0.9, l)) * max(0.0, 1.0 - x * x * 1.3); }

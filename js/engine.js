@@ -303,8 +303,14 @@
     const walked = n => !!now && (n.route === now.route ? n.pc <= here : n.pc <= n.route.ask && now.pc > n.pc && (n.route === ROUTES[0] || trail.some(l => routeAt(labels[l]) === n.route)));
     const box = el('div', 'flow'), about = el('div', 'about'), tree = el('div', 'tree');
     // 同一段的卡片和详情共用一次绘制。只保留最新的详情，重试等候时让其他段先画。
-    const jobs = new Map(), retry = [300, 900, 2700], controller = new AbortController();
+    const jobs = new Map(), retry = [300, 900, 2700], controller = new AbortController(), later = window.Later;
     const live = () => !controller.signal.aborted && !$('#panel').hidden && box.isConnected;
+    // 等待后台 CG 包时不轮询，也不消耗绘制次数。全部结束后允许用拼图回退。
+    function ready(job) {
+      if (!job || job.timer != null) return false;
+      const cg = job.scene?.cg;
+      return !cg || !later?.watch || !!window.ART_PACK?.cg?.[cg.join('-')] || later.done();
+    }
     let selected, preview, drawing = false;
     async function draw() {
       if (drawing) return;
@@ -312,19 +318,20 @@
       try {
         while (live()) {
           let job = jobs.get(selected);
-          if (!job || job.timer != null) job = [...jobs.values()].find(j => j.timer == null);
+          if (!ready(job)) job = [...jobs.values()].find(ready);
           if (!job) break;
           const { n, cards } = job;
-          const from = sketch(640, 360), c = from.getContext('2d'); c.scale(0.5, 0.5);
-          let ok = false;
+          let from, ok = false;
           try {
             if (!job.scene) job.scene = sight(n);
+            if (!ready(job)) continue;
+            from = sketch(640, 360);
+            const c = from.getContext('2d'); c.scale(0.5, 0.5);
             ok = await Scenes.freeze(c, job.scene, controller.signal);
           } catch (e) { if (live()) console.warn('流程图绘制失败', n.name, e); }
           if (!live()) return;
-          const late = window.Later && !Later.done(); // 图片包还在下载，不算失败，过一会儿再看
-          if (!ok && (late || job.attempt < retry.length)) {
-            job.timer = setTimeout(() => { job.timer = null; draw(); }, retry[Math.min(job.attempt++, retry.length - 1)]);
+          if (!ok && job.attempt < retry.length) {
+            job.timer = setTimeout(() => { job.timer = null; draw(); }, retry[job.attempt++]);
             continue;
           }
           jobs.delete(n.pc);
@@ -375,6 +382,7 @@
     const gone = r => of(r).some(walked); fork.setAttribute('viewBox', '0 0 856 26'); fork.innerHTML = lanes.map((r, i) => [gone(r), i]).sort((a, b) => a[0] - b[0]).map(([on, i]) => `<path${on ? ' class="walked"' : ''} d="M${(of(trunk).length - 1) * 292 + 36} 0V13H${i * 292 + 36}V26"/>`).join('');
     tree.append(stem, fork, forks, ...extra); box.append(tree, about); panel('流程', box); $('#panel').classList.add('wide'); if (now && now.route.free) $('#body').scrollTop = extra[0].offsetTop - tree.offsetTop;
     const st = el('small'), b = el('b', '', now ? now.route.name : ''); if (now) { b.style.color = (GAME.colors || {})[now.route.id] || ''; st.append(S ? '现在在 ' : '上次读到 ', b, `　${now.name}`); } else st.textContent = '还没开始读'; $('#panel h2').append(st);
+    later?.watch?.(draw, controller.signal);
     cancelFlow = () => {
       controller.abort();
       for (const job of jobs.values()) clearTimeout(job.timer);

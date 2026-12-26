@@ -715,7 +715,12 @@
   /** 剧情里某一刻的静止画面，给小图用，不影响正在演的动作。S 是剧情状态；图片还没载入时返回 false */
   async function freeze(c, S, signal) {
     if (signal?.aborted) return false;
-    const cast = S.cg ? [] : S.chars.map(ch => [ch, named(ch.id, ch.expr, S.wear[ch.id])]), key = S.cg && S.cg.join('-'), lid = key && S.shut && pack('cg')[key + '-closed'] ? 'cg/' + key + '-closed' : null, keys = key ? ['cg/' + key, ...(lid ? [lid] : [])] : ['bg/' + S.bg, ...cast.map(([ch, n]) => ch.id + '/' + n)];
+    const key = S.cg && S.cg.join('-');
+    // 包已全部到齐，仍没有配图的 CG 用拼出来的构图。
+    if (key && window.Later?.done() && !pack('cg')?.[key]) { drawCG(c, S.cg[0], S.cg[1], 1); return true; }
+    const cast = S.cg ? [] : S.chars.map(ch => [ch, named(ch.id, ch.expr, S.wear[ch.id])]);
+    const lid = key && S.shut && pack('cg')?.[key + '-closed'] ? 'cg/' + key + '-closed' : null;
+    const keys = key ? ['cg/' + key, ...(lid ? [lid] : [])] : ['bg/' + S.bg, ...cast.map(([ch, n]) => ch.id + '/' + n)];
     if (!keys.every(load)) return false;
     // 只取消本次等待，保留剧情预载和其他面板共用的图片解码。
     let timer, stop;
@@ -742,7 +747,5 @@
     if (k <= 0.01) return; if (front) return closeUp(c, k * 0.8, t, null, null, W / 2, 300);
     if (picture('bg', id)) { c.save(); c.globalAlpha = k; c.drawImage(blurred(id), 0, 0, W, H); c.restore(); }
   }
-  // 小图：还没有配图的 CG，用拼出来的构图
-  const glimpse = async (c, S, ...rest) => { if (S.cg && window.Later && Later.done() && !((window.ART_PACK || {}).cg || {})[S.cg.join('-')]) { drawCG(c, S.cg[0], S.cg[1], 1); return true; } return freeze(c, S, ...rest); };
-  window.Scenes = { preload, warm, setQuality, picture, W, H, BG, CG, drawBG, drawCG, drawSprite, drawNear, freeze: glimpse, baseLens, focus, twin, snug: (id, vi) => ((window.CG_ART || {})[`${id}-${vi}`] || {}).close || 0, ease };
+  window.Scenes = { preload, warm, setQuality, picture, W, H, BG, CG, drawBG, drawCG, drawSprite, drawNear, freeze, baseLens, focus, twin, snug: (id, vi) => ((window.CG_ART || {})[`${id}-${vi}`] || {}).close || 0, ease };
 })();

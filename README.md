@@ -83,6 +83,12 @@
 
 测试：`python3 tests/test_voice_studio.py`
 
+在线版一个页面最多放 512 个文件，所以用 `python3 tools/voice-pack.py assets/voice 输出文件夹` 把每个人的语音合成一个文件，放到在线版的 `assets/voice/pack/`。本机版不需要。
+
+声音署名：语音合成使用「AI声優-金苗」（知遥）；音声素材：あみたろの声素材工房（https://amitaro.net/）（星禾、木绵）。语音文件不在仓库里。あみたろ的规约不允许含性表现的作品，公开发布或收费前要先问过本人。
+
+重画 CG 里的人物时，先用 `python3 tools/figure/figure.py 姿势.json 输出文件夹 --room 空房间.png` 画人体结构线稿，按场景自己的机位、透视和坐姿把头身比例、脖子、肩膀和手定下来，再照着线稿出图。姿势文件的写法在脚本开头，例子是 `tools/figure/hotpot.json`。成图要叠上线稿逐处核对，头、领子、袖子没落在线稿上的，用 `tools/figure/align.py` 按控制点挪过去，例子是 `tools/figure/hotpot-align.json`。
+
 想把在线试玩里的图装进本机、又保留本机原图的清晰度，用 `python3 tools/from-web.py`：它逐张比较，一样的地方用原图，修过的地方用在线版补上，结果写进一个新的空文件夹，用法写在脚本开头。
 
 ## 文件
