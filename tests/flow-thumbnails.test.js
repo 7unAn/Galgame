@@ -267,7 +267,7 @@ test('后台包迟到：无轮询，包到时唤醒当前面板，关闭的面�
   act('flow'); await flush(); cards()[2].click(); const old = preview();
   act('close'); act('flow'); await flush(); cards()[2].click();
   const last = () => w.document.body.children.at(-1);
-  last().onload(); await flush(); // 样音包
+  last().onload(); await flush(); // 第一个图片包，里面没有要等的图
   assert.equal(timers.size, 0); assert.equal(preview().copies.length, 0);
   w.ART_PACK = { cg: { 'page-0': 'base' } };
   last().onload(); await flush();
@@ -284,7 +284,7 @@ test('所有后台包都报错后，等待中的 CG 仍走拼图回退，且只�
   w.Scenes.freeze = (c, s, signal) => s.cg?.join('-') === 'page-0'
     ? freeze({ save: noop, restore: noop, beginPath: noop, rect: noop, clip: noop }, s, signal) : true;
   act('flow'); await flush(); cards()[2].click();
-  for (let i = 0; i <= w.Later.FILES.length; i++) {
+  for (let i = 0; i < w.Later.FILES.length; i++) {
     assert.equal(draws, 0);
     w.document.body.children.at(-1).onerror(); await flush();
   }
