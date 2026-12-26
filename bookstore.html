@@ -41,6 +41,8 @@
 </div>
 <button id="turn" data-act="turn">旋转画面</button>
 <script>
+  // 标题图还在下载时，先把画面缩放到屏幕大小；js/engine.js 载入后由它接着管
+  { const { clientWidth: w, clientHeight: h } = document.documentElement, k = Math.min(w / 1280, h / 720); document.getElementById('stage').style.transform = `scale(${k}) translate(-50%, -50%)`; document.body.classList.toggle('small', k < 0.62); }
   // 标题出来以后，图片包由 js/later.js 在后台载入，每到一个就补上
   document.addEventListener('load', e => {
     if (!/\/assets\/(xu|xinghe|sumian|bg|cg|wear)\//.test(e.target.src || '')) return;

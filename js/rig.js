@@ -53,6 +53,8 @@
   function init() {
     cv = document.createElement('canvas'); cv.width = view[0] * view[2]; cv.height = view[1] * view[2];
     gl = cv.getContext('webgl2', { premultipliedAlpha: true, alpha: true, antialias: true, preserveDrawingBuffer: true }); if (!gl) { failed = true; return; }
+    // 手机切到别的程序再回来时，系统可能收走显卡资源；等它还回来以后，下一帧重新准备
+    cv.addEventListener('webglcontextlost', e => e.preventDefault()); cv.addEventListener('webglcontextrestored', () => { gl = null; textures.clear(); });
     const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
     prog = gl.createProgram(); gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(prog); gl.useProgram(prog);
     for (const n of ['view', 'from', 'face', 'shut', 'k', 'lids', 'sharp', 'eyes', 'mouths', 'eyeTurn', 'eyeTop', 'mouthTurn', 'lid', 'size', 'px', 'tone']) U[n] = gl.getUniformLocation(prog, n);
@@ -129,6 +131,7 @@
   /** imgs: { face, shut }，同尺寸的睁眼图和闭眼图。place: 画布上的 { x, y, u }，即原图左上角位置与缩放。P.talk、P.speaker: 正在说话，后者是多人画面里说话的角色；P.tone: 环境光的颜色 */
   function render(id, R, imgs, P, t, place) {
     if (failed) return null; if (!gl) { try { init(); } catch (e) { console.warn('动作系统无法启动，改用普通立绘', e); failed = true; } if (failed) return null; }
+    if (gl.isContextLost()) return null; // 收走期间先画不动的原图，人物不会消失
     const big = imgs.face.naturalWidth / (R.size || imgs.face.naturalWidth), w = imgs.face.naturalWidth / big, h = imgs.face.naturalHeight / big, cast = R.cast ? R.cast.map(r => ({ swing: [], scene: R.scene, ...r })) : [R];
     const S = states[id] = states[id] || { cast: cast.map(r => actor(r, w, h, t)), data: new Float32Array((NX + 1) * (NY + 1) * 4), face: imgs.face, from: imgs.face, at: -9 };
     if (S.face !== imgs.face) { S.from = S.face; S.face = imgs.face; S.at = t; }
