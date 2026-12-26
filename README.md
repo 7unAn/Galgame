@@ -70,7 +70,7 @@
 
 放好图片后运行 `python3 tools/pack-art.py` 打包（生成哪些文件、哪些开场就载入，写在这个脚本开头），画里的人物就会转头、呼吸、眨眼、动嘴，头发、耳环和衣摆带物理摆动。立绘的动作参数在 `js/art.js` 的 `CHARS.*.art`，CG 的动作参数和灯光、飘雪、热气的位置在 `js/cg-art.js`。
 
-重画 CG 里的人物时，先用 `python3 tools/figure/figure.py 姿势.json 输出文件夹 --room 空房间.png` 画人体结构线稿，按场景自己的机位、透视和坐姿把头身比例、脖子、肩膀和手定下来，再照着线稿出图。姿势文件的写法在脚本开头，例子是 `tools/figure/hotpot.json`。
+重画 CG 里的人物时，先用 `python3 tools/figure/figure.py 姿势.json 输出文件夹 --room 空房间.png` 画人体结构线稿，按场景自己的机位、透视和坐姿把头身比例、脖子、肩膀和手定下来，再照着线稿出图。姿势文件的写法在脚本开头，例子是 `tools/figure/hotpot.json`。成图要叠上线稿逐处核对，头、领子、袖子没落在线稿上的，用 `tools/figure/align.py` 按控制点挪过去，例子是 `tools/figure/hotpot-align.json`。
 
 想把在线试玩里的图装进本机、又保留本机原图的清晰度，用 `python3 tools/from-web.py`：它逐张比较，一样的地方用原图，修过的地方用在线版补上，结果写进一个新的空文件夹，用法写在脚本开头。
 
