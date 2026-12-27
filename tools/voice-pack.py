@@ -4,7 +4,7 @@
 用法：python3 tools/voice-pack.py <语音文件夹> <输出文件夹>
 语音文件夹里要有 env.js 和 xu/、xinghe/、sumian/ 下的 mp3；只打包 env.js 里登记过的句子。
 输出 xu.js、xinghe.js、sumian.js，放到在线版的 assets/voice/pack/，由 js/later.js 载入。
-另外输出 first.js：第一个选项之前的十几句，最先下载，刚打开时就有声音（这几句在每人的包里也有一份）。
+另外输出 first.js：第一天的十几句，最先下载，刚打开时就有声音（这几句在每人的包里也有一份）。
 需要 Node.js，用来按剧本顺序找出开场的台词。
 """
 import base64

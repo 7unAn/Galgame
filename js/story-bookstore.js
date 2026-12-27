@@ -66,6 +66,7 @@
 @fade
 @node 第一次值日|星期二早上七点。蛋糊了，但是没有人剩下。
 @title 十二月八日|第一次值日
+@wear xinghe casual
 @bg cafe_day
 @bgm dawn
 星期二早上七点，「白昼」还没开门，厨房借给我们做早餐。我煎的第一个蛋，已经看不出是蛋了。
