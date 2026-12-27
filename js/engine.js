@@ -127,12 +127,12 @@
     for (const o of ops.slice(S.pc, S.pc + 14)) {
       if (o.op === 'say' && o.expr) sprite(byName[o.who], o.expr);
       else if (o.op === 'show') sprite(o.args[0], o.args[1] || 'normal');
-      else if (o.op === 'wear') { wear[o.args[0]] = o.args[1]; for (const n of ['closed', 'smile', 'talk1', 'talk2', 'surprise']) sprite(o.args[0], n); }
+      else if (o.op === 'wear') { wear[o.args[0]] = o.args[1]; for (const n of ['closed', 'smile']) sprite(o.args[0], n); }
       else if (o.op === 'bg') keys.push('bg/' + o.args[0]);
-      else if (o.op === 'cg') for (const s of ['', '-closed', '-talk']) keys.push(`cg/${o.args[0]}-${o.args[1] || 0}${s}`);
+      else if (o.op === 'cg') for (const s of ['', '-closed']) keys.push(`cg/${o.args[0]}-${o.args[1] || 0}${s}`);
     }
     Scenes.warm([...new Set(keys)].filter(k => { const [g, n] = k.split('/'); return P[g] && P[g][n]; }));
-    if (window.Later) { const end = ops.findIndex((o, i) => i >= S.pc && o.op === 'ending'); Later.soon(ops.slice(S.pc, Math.min(end, S.pc + 60)).flatMap(lacks)); } // 接下来要用的图片包先载
+    if (window.Later) { const end = ops.findIndex((o, i) => i >= S.pc && o.op === 'ending'); const next = ops.slice(S.pc, Math.min(end, S.pc + 60)); Later.soon(next.flatMap(lacks)); Later.speak(next.map(o => o.ja && voices[o.who + o.text])); } // 接下来要用的图片包和语音包先载
     if (window.VOICE_ENV) Sound.Voice.prepare(ops.slice(S.pc + 1, S.pc + 9).filter(o => o.op === 'say').map(o => voiceOf(o.who, o.text)).filter(Boolean).slice(0, 2));
   }
   // 换成夸张表情时配一个小音效
@@ -189,7 +189,7 @@
   }
   function start(label) { stash(); back = null; begin(labels[label]); }
   // 跳回回顾里的第 i 句，或者重新做那次选择。画面按剧本推演到当时；跳之前的进度留一份，可以再回来
-  function rewind(i) { const s = Script.trace(book, log[i][3], S.trail, log[i][4]); if (!s) return; back = snapshot(); transition(); land(s, log.slice(0, i)); toast(UNDO); }
+  function rewind(i) { const s = Script.trace(book, log[i][3], S.trail, log[i][4]); if (!s) return toast('剧本改过，这一句跳不回去了'); back = snapshot(); transition(); land(s, log.slice(0, i)); toast(UNDO); }
   const UNDO = '已跳回，在回顾的最下面可以回到刚才的进度';
   // 剧本改过以后，旧存档里的行号会对不上，改按台词原文找回最近的位置；找不到时返回 -1
   function locate(d) {

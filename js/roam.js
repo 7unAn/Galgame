@@ -94,8 +94,9 @@
   // step 是当时已经选过几次；没有记下来的旧存档，回到第一次读到这一句的时候
   Script.trace = (book, pc, trail = [], step = 0) => {
     const walk = trail.filter(x => x[0] === '!').map(x => JSON.parse(x.slice(1))), first = Object.assign(Script.fresh(), { step: 0 }), seen = new Set(), copy = S => JSON.parse(JSON.stringify(S));
-    first.pc = book.labels.start; first.trail.push('start'); const todo = [first];
-    while (todo.length) for (let S = todo.pop(); ;) {
+    first.pc = book.labels.start; first.trail.push('start'); const todo = [first]; let tries = 0;
+    // 自由线能一直绕圈，剧本改过以后旧存档可能怎么也走不到那一句：试够次数就算找不到，不能一直找下去把页面撑垮
+    while (todo.length && tries++ < 300) for (let S = todo.pop(); ;) {
       const o = book.ops[S.pc], key = S.pc + '/' + S.step + JSON.stringify(S.vars); if (S.pc === pc && S.step >= step) { delete S.step; return S; }
       if (!o || o.op === 'ending' || seen.has(key)) break; seen.add(key); const w = walk[S.step];
       if (o.op === 'choice') {
