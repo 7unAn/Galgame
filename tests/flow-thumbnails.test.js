@@ -57,13 +57,14 @@ function setup(current = -1, unlocked = true) {
   run('engine.js');
   const act = act => events.click({ target: { closest: () => ({ dataset: { act }, blur: noop }) } });
   const body = lookup('#body'), cards = () => body.querySelectorAll('.node').filter(e => e.onclick);
+  const page = () => cards()[Array.from(nodes, n => n.name).indexOf('第四十七页')]; // 这一段的画面是 page-0
   const preview = () => body.querySelector('.about').children[0];
   async function tick(ms) {
     const batch = [...timers.values()]; timers.clear();
     assert.ok(batch.length); for (const t of batch) { assert.equal(t.ms, ms); t.fn(); }
     await flush();
   }
-  return { w, act, cards, preview, pcs, timers, tick, run };
+  return { w, act, cards, page, preview, pcs, timers, tick, run };
 }
 
 test('永久缺图：每段共四次，重复点击不重置预算，耗尽后定时器清零', async () => {
@@ -99,7 +100,7 @@ test('存档节点优先，连点只更新最新详情，所有分支卡片复�
 });
 
 test('单段异常不阻塞其他段，迟到的素材在重试时补画', async () => {
-  const { w, act, cards, preview, timers, tick } = setup();
+  const { w, act, cards, page, preview, timers, tick } = setup();
   let count = 0;
   w.Scenes.freeze = async () => { if (++count === 1) throw Error('decode'); return true; };
   act('flow'); await flush();
@@ -156,7 +157,7 @@ test('真实 freeze：不返回的解码超时，迟到的结果不绘制', asyn
 });
 
 test('真实队列与 freeze：图片包迟到，解码失败后恢复，卡片和详情共享结果', async () => {
-  const { w, act, cards, preview, timers, tick } = setup();
+  const { w, act, cards, page, preview, timers, tick } = setup();
   let attempts = 0;
   w.Image = class {
     async decode() {
@@ -165,7 +166,7 @@ test('真实队列与 freeze：图片包迟到，解码失败后恢复，卡片�
     }
   };
   act('flow'); await flush();
-  const card = cards()[2]; card.click();
+  const card = page(); card.click();
   w.ART_PACK = { cg: { 'page-0': 'fake' } };
   await tick(300); assert.equal(preview().copies.length, 0);
   await tick(900); assert.equal(preview().copies.length, 1);
@@ -244,7 +245,7 @@ test('火锅三人闭眼：预载和两个等待共用两张图，取消后只�
 });
 
 test('后台包卡住时，已到的 CG 解码失败仍只试四次，其他包到达不重置预算', async () => {
-  const { w, run, act, timers, tick, cards } = setup();
+  const { w, run, act, timers, tick, page } = setup();
   run('later.js');
   w.ART_PACK = { cg: { 'page-0': 'broken' } };
   let attempts = 0;
@@ -254,42 +255,42 @@ test('后台包卡住时，已到的 CG 解码失败仍只试四次，其他包�
   act('flow'); await flush();
   for (const delay of [300, 900, 2700]) await tick(delay);
   assert.equal(attempts, 4); assert.equal(timers.size, 0);
-  w.document.body.children.at(-1).onload(); cards()[2].click(); await flush();
+  w.document.body.children.at(-1).onload(); page().click(); await flush();
   assert.equal(attempts, 4); assert.equal(timers.size, 0);
 });
 
 test('后台包迟到：无轮询，包到时唤醒当前面板，关闭的面板不回写', async () => {
-  const { w, run, act, cards, preview, timers } = setup();
+  const { w, run, act, cards, page, preview, timers } = setup();
   run('later.js');
   const freeze = w.Scenes.freeze;
   w.Scenes.freeze = (c, s, signal) => s.cg?.join('-') === 'page-0' ? freeze(c, s, signal) : true;
   w.Image = class { async decode() { this.complete = true; this.naturalWidth = this.naturalHeight = 16; } };
-  act('flow'); await flush(); cards()[2].click(); const old = preview();
-  act('close'); act('flow'); await flush(); cards()[2].click();
+  act('flow'); await flush(); page().click(); const old = preview();
+  act('close'); act('flow'); await flush(); page().click();
   const last = () => w.document.body.children.at(-1);
   last().onload(); await flush(); // 第一个图片包，里面没有要等的图
   assert.equal(timers.size, 0); assert.equal(preview().copies.length, 0);
   w.ART_PACK = { cg: { 'page-0': 'base' } };
   last().onload(); await flush();
   assert.equal(old.copies.length, 0); assert.equal(preview().copies.length, 1);
-  assert.equal(preview().copies[0], cards()[2].children[0].copies[0]); assert.equal(timers.size, 0);
+  assert.equal(preview().copies[0], page().children[0].copies[0]); assert.equal(timers.size, 0);
 });
 
 test('所有后台包都报错后，等待中的 CG 仍走拼图回退，且只绘制一次', async () => {
-  const { w, run, act, cards, preview, timers } = setup();
+  const { w, run, act, cards, page, preview, timers } = setup();
   run('later.js');
   const freeze = w.Scenes.freeze;
   let draws = 0;
   w.Scenes.CG.page.draw = () => draws++;
   w.Scenes.freeze = (c, s, signal) => s.cg?.join('-') === 'page-0'
     ? freeze({ save: noop, restore: noop, beginPath: noop, rect: noop, clip: noop }, s, signal) : true;
-  act('flow'); await flush(); cards()[2].click();
+  act('flow'); await flush(); page().click();
   for (let i = 0; i < w.Later.FILES.length; i++) {
     assert.equal(draws, 0);
     w.document.body.children.at(-1).onerror(); await flush();
   }
   assert.ok(w.Later.done()); assert.equal(draws, 1); assert.equal(timers.size, 0);
-  assert.equal(preview().copies.length, 1); assert.equal(preview().copies[0], cards()[2].children[0].copies[0]);
+  assert.equal(preview().copies.length, 1); assert.equal(preview().copies[0], page().children[0].copies[0]);
 });
 
 test('闭眼差分解码失败时不画半成品，重试成功后再合成', async () => {
