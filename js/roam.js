@@ -100,7 +100,7 @@
       const o = book.ops[S.pc], key = S.pc + '/' + S.step + JSON.stringify(S.vars); if (S.pc === pc && S.step >= step) { delete S.step; return S; }
       if (!o || o.op === 'ending' || seen.has(key)) break; seen.add(key); const w = walk[S.step];
       if (o.op === 'choice') {
-        const c = w && o.list.find(x => x.to === w.c && x.text === w.t); if (c) { S.step++; Script.take(book, S, c); continue; }
+        const same = w ? o.list.filter(x => x.to === w.c) : [], c = same.find(x => x.text === w.t) || (same.length === 1 && same[0]); /* 选项的字改过以后，去处只有一个的还认得出来 */ if (c) { S.step++; Script.take(book, S, c); continue; }
         todo.push(...[...o.list].reverse().sort((a, b) => trail.includes(a.to) - trail.includes(b.to)).map(x => Script.take(book, copy(S), x))); break;
       }
       if (OPS.includes(o.op)) {

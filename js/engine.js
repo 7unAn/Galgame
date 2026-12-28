@@ -202,13 +202,25 @@
   // 回顾里每一句在剧本里的位置：旧存档没有记，剧本改过的会对不上，都按原文从后往前重新找
   function align(lines, pc) {
     const is = (e, o) => !!o && (e[2] ? o.op === 'choice' && o.list.some(c => c.text === e[1]) : o.op === 'say' && o.who === e[0] && o.text === e[1]);
-    for (let i = lines.length - 1; i >= 0; i--) { const e = lines[i]; if (!is(e, ops[e[3]])) { let k = pc; while (k >= 0 && !is(e, ops[k])) k--; e[3] = k; } if (e[3] >= 0) pc = e[3] - 1; }
+    // 自由线会在剧本里来回跳，记过行号的先按后一句挪动了多少去找最近的一处；没有行号的旧存档才一路往前找
+    let moved = 0;
+    for (let i = lines.length - 1; i >= 0; i--) {
+      const e = lines[i], was = e[3];
+      if (!is(e, ops[was])) {
+        let k = pc; while (k >= 0 && !is(e, ops[k])) k--;
+        if (was >= 0) k = ops.reduce((a, o, j) => (is(e, o) && (a < 0 || Math.abs(j - was - moved) < Math.abs(a - was - moved)) ? j : a), -1);
+        e[3] = k;
+      }
+      if (e[3] >= 0) { if (was >= 0) moved = e[3] - was; pc = e[3] - 1; }
+    }
     return lines;
   }
   function restore(d) {
     if (!d) return; const pc = locate(d); if (pc < 0) return toast('剧本更新过，这个存档对不上了，请从标题画面选一段继续');
     const { S: s, log: lines } = JSON.parse(JSON.stringify(d)); s.pc = pc; if (d.edition !== EDITION && ops[pc].op === 'say') while (lines.length > 1 && lines[lines.length - 1][1] !== ops[pc].text) lines.pop(); align(lines, pc); if (!s.trail) s.trail = lines.filter(e => e[2] && e[3] >= 0).map(e => ops[e[3]].list.find(c => c.text === e[1]).to);
-    if (ops[pc] && ops[pc].op === 'say') lines.pop(); back = null; fadeT = 1; land(s, lines);
+    if (ops[pc] && ops[pc].op === 'say') lines.pop(); back = null; fadeT = 1;
+    // 主线改过以后，存档里记的日期、背景和服装可能是旧剧本的，按现在的剧本重新推演一遍。自由线里同一段可以在不同的日子读到，仍用存档里记的
+    const now = d.edition !== EDITION && !(pc >= labels.free_start) && Script.trace(book, pc, s.trail); land(now || s, lines);
   }
   function toTitle() { Sound.Voice.stop(); runId++; busy = false; line = null; waiting = null; S = null; auto = skip = false; bar(); mode = 'title'; $('#play').hidden = true; loading(false); $('#card').classList.remove('on'); $('#black').style.opacity = 0; if (window.Roam) Roam.close(); $('#title').hidden = false; closePanel(); Sound.play(GAME.titleBgm); refreshTitle(); }
   function refreshTitle() { $('#title [data-act=continue]').disabled = !store.get('auto', null); }
@@ -247,7 +259,7 @@
       if (open && !o.custom) { c.scale(0.3, 0.3); Scenes.drawCG(c, id, got[0], 1); } else { c.fillStyle = '#1b2a47'; c.fillRect(0, 0, 384, 216); if (open) { c.fillStyle = '#ffc67d'; c.font = '20px sans-serif'; c.textAlign = 'center'; c.fillText('自定义素材', 192, 114); } }
       b.prepend(cv); g.append(b);
     }
-    const cast = el('div', 'grid'); for (const id in GAME.actors || {}) { const b = tile(Art.CHARS[id].name, `${Object.keys(FACES).length} 种表情，可以${wardrobe(id).length > 1 ? '换衣服、' : ''}换背景、看说话的样子`, () => meet(id)), cv = el('canvas'), c = cv.getContext('2d'); cv.width = 384; cv.height = 216; c.scale(0.3, 0.3); Scenes.drawBG(c, GAME.actors[id][0], 1); Scenes.drawSprite(c, id, { expr: 'smile' }, 1, W / 2, GAME.actors[id][0], 1); b.prepend(cv); cast.append(b); }
+    const cast = el('div', 'grid'); for (const id in GAME.actors || {}) { const b = tile(Art.CHARS[id].name, `${Object.keys(FACES).length} 种表情，可以${wardrobe(id).length > 1 ? '换衣服、' : ''}换背景`, () => meet(id)), cv = el('canvas'), c = cv.getContext('2d'); cv.width = 384; cv.height = 216; c.scale(0.3, 0.3); Scenes.drawBG(c, GAME.actors[id][0], 1); Scenes.drawSprite(c, id, { expr: 'smile' }, 1, W / 2, GAME.actors[id][0], 1); b.prepend(cv); cast.append(b); }
     const n = el('p', 'keys', '结局'), e = el('div', 'grid'); for (const id in ENDINGS) { const x = ENDINGS[id]; e.append(tile(prog.end[id] ? `「${x.name}」` : '尚未达成', prog.end[id] ? x.who : `提示：${x.hint}`, null, true)); }
     panel('CG 鉴赏', ...(cast.children.length ? [el('p', 'keys', '人物表情'), cast] : []), head, g, n, e);
   }
