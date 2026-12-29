@@ -1,7 +1,7 @@
 /* 音乐与音效全部由 WebAudio 实时合成，不含任何音频文件；女主角的配音是 assets/voice 里的 mp3。 */
 (function () {
   'use strict';
-  let ac, master, bgmBus, seBus, noiseBuf, timer, cur = null, step = 0, next = 0, rainGain, seaGain, score;
+  let ac, master, bgmBus, seBus, noiseBuf, timer, cur = null, step = 0, next = 0, rainGain, seaGain, score, soon;
   const vol = { bgm: 0.6, se: 0.7, voice: 0.9 };
   const hz = n => 440 * Math.pow(2, (n - 69) / 12);
   // 下面是《雨停之前》的配乐；《夜航书店》先载入 js/bgm.js，换用那里的同名曲子。
@@ -40,7 +40,8 @@
   }
   function play(id, force) {
     if (id === cur && !force) return; cur = id; if (!ac) return;
-    if (score) { if (window.BGM.TRACKS[id]) score.play(id); else score.stop(); return; }
+    // 快进和切地点时会连着换好几首，只起最后那一首
+    if (score) { clearTimeout(soon); soon = setTimeout(() => { if (window.BGM.TRACKS[id]) score.play(id); else score.stop(); }, 120); return; }
     const T = TRACKS[id] || { rain: 0, sea: 0 };
     step = 0; next = ac.currentTime + 0.3; rainGain.gain.setTargetAtTime(T.rain * 0.16, ac.currentTime, 0.8); seaGain.gain.setTargetAtTime(T.sea * 0.5, ac.currentTime, 0.8);
   }
