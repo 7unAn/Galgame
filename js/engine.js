@@ -109,7 +109,7 @@
       const part = CHAPTERS.find(c => labels[c[0]] === S.pc); if (part && !prog.ch[part[0]]) { prog.ch[part[0]] = 1; saveProg(); }
       const miss = lacks(o); if (miss.length) { await wait(miss, token); if (token !== runId) return; }
       // 自由线：地图、地点、小游戏由 js/roam.js 接管，玩家做完以后再接着演
-      if (window.Roam && Roam.takes(o)) { waiting = o; busy = false; skip = false; bar(); $('#play').classList.remove('acting'); store.set('auto', snapshot()); Roam.open(o, S, (r, note) => { if (waiting !== o) return; Sound.se('click'); if (note) log.push(['', note, 1, -1]); if (r.at || r.to === 'free_hub') transition(); Roam.settle(book, S, o, r); run(); }); return; }
+      if (window.Roam && Roam.takes(o)) { waiting = o; busy = false; skip = false; bar(); $('#play').classList.remove('acting'); store.set('auto', snapshot()); Roam.open(o, S, (r, note) => { if (waiting !== o) return; Sound.se('click'); if (note) log.push(['', note, 1, -1]); if (r.at || r.to === 'free_hub') transition(); Roam.settle(book, S, o, r); if (r.at) Sound.play(S.bgm); run(); }); return; }
       if (o.op === 'say') { say(o); busy = false; return; }
       if (o.op === 'choice') { choose(o); busy = false; return; }
       S.pc++; const acting = EFFECTS[o.op] && EFFECTS[o.op](o.args, o.rest); Script.apply(book, S, o);

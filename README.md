@@ -76,4 +76,4 @@
 
 ## 文件
 
-`js/art.js` 人物绘制，`js/scenes.js` 背景与 CG，`js/rig.js` 图片的动作系统，`js/cg-art.js` 图片 CG 的参数，`js/custom-cg.js` 自定义素材，`js/audio.js` 声音，`js/script.js` 剧本解析，`js/engine.js` 主程序。
+`js/art.js` 人物绘制，`js/scenes.js` 背景与 CG，`js/rig.js` 图片的动作系统，`js/cg-art.js` 图片 CG 的参数，`js/custom-cg.js` 自定义素材，`js/audio.js` 声音，`js/bgm.js` 《夜航书店》的配乐，`js/script.js` 剧本解析，`js/engine.js` 主程序。
