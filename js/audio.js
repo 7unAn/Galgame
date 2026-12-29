@@ -1,9 +1,10 @@
 /* 音乐与音效全部由 WebAudio 实时合成，不含任何音频文件；女主角的配音是 assets/voice 里的 mp3。 */
 (function () {
   'use strict';
-  let ac, master, bgmBus, seBus, noiseBuf, timer, cur = null, step = 0, next = 0, rainGain, seaGain;
+  let ac, master, bgmBus, seBus, noiseBuf, timer, cur = null, step = 0, next = 0, rainGain, seaGain, score;
   const vol = { bgm: 0.6, se: 0.7, voice: 0.9 };
   const hz = n => 440 * Math.pow(2, (n - 69) / 12);
+  // 下面是《雨停之前》的配乐；《夜航书店》先载入 js/bgm.js，换用那里的同名曲子。
   // 每首曲子：速度、和弦（MIDI 音高）、旋律、环境声强度
   const TRACKS = {
     snow: { bpm: 58, rain: 0, sea: 0.12, chords: [[45, 57, 64, 71], [41, 57, 60, 67], [48, 55, 64, 71], [43, 57, 62, 66]], mel: [83, 0, 0, 79, 0, 76, 0, 0, 78, 0, 0, 74, 71, 0, 0, 0] },
@@ -21,7 +22,8 @@
     noiseBuf = ac.createBuffer(1, ac.sampleRate * 3, ac.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     rainGain = ambient('bandpass', 2600, 0.5); seaGain = ambient('lowpass', 380, 0.4);
     const lfo = ac.createOscillator(), depth = ac.createGain(); lfo.frequency.value = 0.13; depth.gain.value = 160; lfo.connect(depth).connect(seaGain.filter.frequency); lfo.start();
-    timer = setInterval(tick, 120); if (cur) play(cur, true);
+    if (window.BGM) score = window.BGM.create(ac, bgmBus); else timer = setInterval(tick, 120);
+    if (cur) play(cur, true);
   }
   function ambient(type, f, q) { const s = ac.createBufferSource(), fl = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = noiseBuf; s.loop = true; fl.type = type; fl.frequency.value = f; fl.Q.value = q; g.gain.value = 0; s.connect(fl).connect(g).connect(bgmBus); s.start(); g.filter = fl; return g; }
   function note(m, at, len, g, type = 'sine', bus = bgmBus) { const o = ac.createOscillator(), e = ac.createGain(); o.type = type; o.frequency.value = hz(m); e.gain.setValueAtTime(0, at); e.gain.linearRampToValueAtTime(g, at + Math.min(0.03 + len * 0.1, 0.4)); e.gain.exponentialRampToValueAtTime(0.0001, at + len); o.connect(e).connect(bus); o.start(at); o.stop(at + len + 0.05); }
@@ -37,7 +39,9 @@
     }
   }
   function play(id, force) {
-    if (id === cur && !force) return; cur = id; if (!ac) return; const T = TRACKS[id] || { rain: 0, sea: 0 };
+    if (id === cur && !force) return; cur = id; if (!ac) return;
+    if (score) { if (window.BGM.TRACKS[id]) score.play(id); else score.stop(); return; }
+    const T = TRACKS[id] || { rain: 0, sea: 0 };
     step = 0; next = ac.currentTime + 0.3; rainGain.gain.setTargetAtTime(T.rain * 0.16, ac.currentTime, 0.8); seaGain.gain.setTargetAtTime(T.sea * 0.5, ac.currentTime, 0.8);
   }
   function burst(type, f0, f1, len, g) { const s = ac.createBufferSource(), fl = ac.createBiquadFilter(), e = ac.createGain(), t = ac.currentTime; s.buffer = noiseBuf; fl.type = type; fl.frequency.setValueAtTime(f0, t); fl.frequency.exponentialRampToValueAtTime(f1, t + len); e.gain.setValueAtTime(0.0001, t); e.gain.linearRampToValueAtTime(g, t + 0.02); e.gain.exponentialRampToValueAtTime(0.0001, t + len); s.connect(fl).connect(e).connect(seBus); s.start(t, Math.random()); s.stop(t + len + 0.05); }
@@ -59,7 +63,7 @@
   function setVol(v) { Object.assign(vol, v); if (ac) { bgmBus.gain.value = vol.bgm; seBus.gain.value = vol.se; } if (voiceEl) voiceEl.volume = vol.voice; }
   // 逐句语音：文件不存在时静默跳过，连续两次失败后本次不再尝试
   let voiceEl = null, misses = 0; const ready = new Map();
-  const duck = on => { if (ac) bgmBus.gain.setTargetAtTime(vol.bgm * (on ? 0.6 : 1), ac.currentTime, on ? 0.12 : 0.5); }; // 说话时音乐轻一点
+  const duck = on => { if (!ac) return; const [low, down, up] = score ? [0.8, 0.5, 1.5] : [0.6, 0.12, 0.5]; bgmBus.gain.setTargetAtTime(vol.bgm * (on ? low : 1), ac.currentTime, on ? down : up); }; // 说话时音乐轻一点；新配乐本身平稳，只让一点，慢慢让
   // 在线版把每个人的语音合成一个文件（tools/voice-pack.py），编号对应 base64；包里没有的，照旧读单独的 mp3
   const idOf = src => src.split('/').pop().replace(/\.\w+$/, '');
   const open = src => { const id = idOf(src), b = (window.VOICE_PACK || {})[id], a = new Audio(); a.voice = id; a.preload = 'auto'; a.src = b ? URL.createObjectURL(new Blob([Uint8Array.from(atob(b), c => c.charCodeAt(0))], { type: 'audio/mpeg' })) : src; return a; };
