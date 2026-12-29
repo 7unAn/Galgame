@@ -9,14 +9,14 @@
   // ---------- 地点 ----------
   // xy 是地图上卡片的中心；stand 是一个人在这里时站的位置，不挡住物件；bg 按上午、傍晚、深夜写，null 表示这个时段不开门；looks 是可以点的物件 [x, y, 名称, 标签, 已拿过之后的标签]
   const PLACES = {
-    atelier: { name: '星禾的工作间', stand: 640, xy: [438, 262], bg: [null, 'atelier', 'atelier'], shut: '上午没有人', looks: [[980, 300, '人台', 'look_trunk'], [1040, 190, '星星灯', 'look_lights'], [250, 330, '缝纫机', 'look_sewing', 'look_sewing2', 'it_star']] },
-    kotatsu: { name: '合租客厅', stand: 1050, xy: [640, 262], bg: [null, 'kotatsu', 'kotatsu'], shut: '上午没有人', looks: [[330, 330, '橘子山', 'look_orange'], [790, 330, '院子', 'look_garden']] },
-    bookshop: { name: '夜航书店', stand: 390, xy: [438, 448], bg: [null, null, 'bookshop'], shut: '晚上九点开门', looks: [[720, 440, '铁炉', 'look_stove'], [860, 250, '第三排书架', 'look_shelf', 'look_shelf2', 'it_pen']] },
-    cafe: { name: '喫茶「白昼」', stand: 680, xy: [640, 448], bg: ['cafe_day', 'cafe', 'cafe'], looks: [[245, 270, '虹吸壶', 'look_siphon'], [352, 128, '彩色玻璃灯', 'look_glass'], [1090, 420, '靠窗的座位', 'look_seat']] },
-    street: { name: '书店街', stand: 950, xy: [900, 470], bg: [null, 'street', 'street'], shut: '上午在扫雪', looks: [[620, 380, '自动贩卖机', 'look_vending'], [548, 420, '邮筒', 'look_post'], [90, 460, '南天竹', 'look_plant']] },
-    stage: { name: '雪灯祭广场', stand: 970, xy: [900, 262], bg: [null, 'stage', 'stage'], shut: '傍晚才点灯', looks: [[90, 380, '雪灯笼', 'look_lantern'], [650, 330, '舞台', 'look_stage0', 'look_stage', 'day']] },
-    shrine: { name: '冬灯神社', stand: 1010, xy: [1130, 180], bg: ['shrine', null, null], shut: '天黑后路滑', looks: [[760, 150, '鸟居', 'look_torii'], [430, 350, '石灯笼', 'look_yuzu', 'look_yuzu2', 'it_yuzu'], [225, 300, '二号线电车', 'look_tram']] },
-    workshop: { name: '活版印刷所', stand: 610, xy: [1130, 530], bg: ['workshop', null, null], shut: '只开上午', looks: [[170, 260, '铅字架', 'look_type'], [1080, 400, '手摇印刷机', 'look_press'], [900, 90, '晾着的样张', 'look_paper']] },
+    atelier: { name: '星禾的工作间', bgm: 'atelier', stand: 640, xy: [438, 262], bg: [null, 'atelier', 'atelier'], shut: '上午没有人', looks: [[980, 300, '人台', 'look_trunk'], [1040, 190, '星星灯', 'look_lights'], [250, 330, '缝纫机', 'look_sewing', 'look_sewing2', 'it_star']] },
+    kotatsu: { name: '合租客厅', bgm: 'home', stand: 1050, xy: [640, 262], bg: [null, 'kotatsu', 'kotatsu'], shut: '上午没有人', looks: [[330, 330, '橘子山', 'look_orange'], [790, 330, '院子', 'look_garden']] },
+    bookshop: { name: '夜航书店', bgm: 'shop', stand: 390, xy: [438, 448], bg: [null, null, 'bookshop'], shut: '晚上九点开门', looks: [[720, 440, '铁炉', 'look_stove'], [860, 250, '第三排书架', 'look_shelf', 'look_shelf2', 'it_pen']] },
+    cafe: { name: '喫茶「白昼」', bgm: 'cafe', stand: 680, xy: [640, 448], bg: ['cafe_day', 'cafe', 'cafe'], looks: [[245, 270, '虹吸壶', 'look_siphon'], [352, 128, '彩色玻璃灯', 'look_glass'], [1090, 420, '靠窗的座位', 'look_seat']] },
+    street: { name: '书店街', bgm: 'snow', stand: 950, xy: [900, 470], bg: [null, 'street', 'street'], shut: '上午在扫雪', looks: [[620, 380, '自动贩卖机', 'look_vending'], [548, 420, '邮筒', 'look_post'], [90, 460, '南天竹', 'look_plant']] },
+    stage: { name: '雪灯祭广场', bgm: 'festa', stand: 970, xy: [900, 262], bg: [null, 'stage', 'stage'], shut: '傍晚才点灯', looks: [[90, 380, '雪灯笼', 'look_lantern'], [650, 330, '舞台', 'look_stage0', 'look_stage', 'day']] },
+    shrine: { name: '冬灯神社', bgm: 'festa', stand: 1010, xy: [1130, 180], bg: ['shrine', null, null], shut: '天黑后路滑', looks: [[760, 150, '鸟居', 'look_torii'], [430, 350, '石灯笼', 'look_yuzu', 'look_yuzu2', 'it_yuzu'], [225, 300, '二号线电车', 'look_tram']] },
+    workshop: { name: '活版印刷所', bgm: 'press', stand: 610, xy: [1130, 530], bg: ['workshop', null, null], shut: '只开上午', looks: [[170, 260, '铅字架', 'look_type'], [1080, 400, '手摇印刷机', 'look_press'], [900, 90, '晾着的样张', 'look_paper']] },
   };
   // 每个时段谁在哪里。黑板上的留言和这张表一起改
   const PLAN = [
@@ -68,9 +68,9 @@
   };
   // 自由线里同一个地方会来好几次，所以每一次选择都按顺序记在 trail 里（以 ! 开头），回顾和跳回时照着重走一遍
   Script.take = (book, S, c) => { S.trail.push('!' + JSON.stringify({ c: c.to, t: c.text })); return base.take(book, S, c); };
-  // 到了某个地点：换背景，让黑板上写着在这里的人站好
+  // 到了某个地点：换背景和音乐，让黑板上写着在这里的人站好
   function stand(S, at) {
-    const v = S.vars, who = here(v, at), xs = [[], [PLACES[at].stand], [430, 850], [300, 640, 980]][who.length]; v.at = at; S.bg = PLACES[at].bg[slotOf(v) % 3]; S.cg = S.shot = S.near = null; S.wear = { ...S.wear }; for (const id of who) S.wear[id] = dress(id, at); S.chars = who.map((id, i) => ({ id, expr: 'normal', x: xs[i] }));
+    const v = S.vars, who = here(v, at), xs = [[], [PLACES[at].stand], [430, 850], [300, 640, 980]][who.length]; v.at = at; S.bg = PLACES[at].bg[slotOf(v) % 3]; S.bgm = PLACES[at].bgm; S.cg = S.shot = S.near = null; S.wear = { ...S.wear }; for (const id of who) S.wear[id] = dress(id, at); S.chars = who.map((id, i) => ({ id, expr: 'normal', x: xs[i] }));
   }
   // 从流程图直接读某一段时，当时是第几天、第几个时段、她在哪里。seen 是已经读过的标签，用来推算三人支线读到第几章
   function enter(book, S, label, seen) {

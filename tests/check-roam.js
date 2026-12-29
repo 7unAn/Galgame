@@ -5,7 +5,7 @@ const fs = require('fs'), path = require('path'), vm = require('vm'), assert = r
 const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 const box = () => new Proxy(function () {}, { get: (t, k) => (k === Symbol.toPrimitive ? () => 0 : k in t ? t[k] : box()), set: (t, k, v) => ((t[k] = v), true), apply: () => box(), construct: () => box() });
 const w = { document: { createElement: box, querySelector: box }, console, performance, requestAnimationFrame() {}, setTimeout() {}, matchMedia: () => ({}) }; w.window = w; vm.createContext(w);
-for (const f of ['js/art.js', 'js/cg-art.js', 'js/scenes.js', 'js/audio.js', 'js/script.js', 'js/story-bookstore.js', 'js/story-roam.js', 'js/roam.js']) vm.runInContext(read(f), w, { filename: f });
+for (const f of ['js/art.js', 'js/cg-art.js', 'js/scenes.js', 'js/bgm.js', 'js/audio.js', 'js/script.js', 'js/story-bookstore.js', 'js/story-roam.js', 'js/roam.js']) vm.runInContext(read(f), w, { filename: f });
 const { Script, Roam, GAME, Scenes, Art, Sound } = w, book = Script.parse(GAME.story), { ops, labels, nodes } = book, bad = [...book.errors];
 book.names = Object.fromEntries(GAME.chars.map(c => [Art.CHARS[c].name, c]));
 
@@ -27,6 +27,7 @@ ops.slice(labels.free_start).forEach(o => {
   if (o.op === 'play') need(Roam.GAMES[a], o, `小游戏 ${a} 不存在`);
   if (o.op === 'ending') need(GAME.endings[a], o, `结局 ${a} 不存在`);
 });
+for (const [id, p] of Object.entries(Roam.PLACES)) if (!Sound.BGM_IDS.includes(p.bgm)) bad.push(`${id} 的音乐 ${p.bgm} 不存在`);
 for (const [id, p] of Object.entries(Roam.PLACES)) for (const [, , name, label, after] of p.looks) for (const l of [label, after]) if (l && !(l in labels)) bad.push(`${id} 的「${name}」指向不存在的标签 ${l}`);
 assert.deepStrictEqual(bad, [], bad.join('\n'));
 

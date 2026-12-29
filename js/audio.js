@@ -81,5 +81,5 @@
     // 当前音量 0 到 1，供口型使用；数据由 tools/voice-env.py 生成，每秒 20 个，没有时返回 null
     level() { if (!voiceEl) return null; const e = (window.VOICE_ENV || {})[voiceEl.voice]; return e ? (parseInt(e[Math.floor(voiceEl.currentTime * 20)] || '0', 36) || 0) / 35 : null; },
   };
-  window.Sound = { Voice, init, play, setVol, se(id) { if (ac && ac.state === 'running' && SE[id]) SE[id](); }, SE_IDS: Object.keys(SE), BGM_IDS: Object.keys(TRACKS) };
+  window.Sound = { Voice, init, play, setVol, se(id) { if (ac && ac.state === 'running' && SE[id]) SE[id](); }, SE_IDS: Object.keys(SE), BGM_IDS: Object.keys(window.BGM ? window.BGM.TRACKS : TRACKS) };
 })();

@@ -5,7 +5,7 @@ const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 for (const story of ['js/story.js', 'js/story-bookstore.js']) {
   const canvas = () => ({ getContext: () => ({}) });
   const w = { document: { createElement: canvas }, console }; w.window = w; vm.createContext(w);
-  for (const f of ['js/art.js', 'js/scenes.js', 'js/audio.js', 'js/script.js', story]) vm.runInContext(read(f), w, { filename: f });
+  for (const f of ['js/art.js', 'js/scenes.js', ...(story === 'js/story.js' ? [] : ['js/bgm.js']), 'js/audio.js', 'js/script.js', story]) vm.runInContext(read(f), w, { filename: f });
   const book = w.Script.parse(w.GAME.story), { ops, labels, nodes, errors } = book, bad = [...errors], need = (ok, o, msg) => { if (!ok) bad.push(`第 ${o.line} 行：${msg}`); };
   const names = [...w.GAME.chars.map(c => w.Art.CHARS[c].name), ...w.GAME.voices], known = ['bg', 'cg', 'cam', 'eyes', 'snow', 'near', 'show', 'wear', 'hide', 'bgm', 'se', 'jump', 'if', 'fade', 'title', 'ending'];
   for (const o of ops) {

@@ -20,6 +20,7 @@
 我以为他在开玩笑。
 @se door
 @bg atelier
+@bgm joy
 我刚踩上二楼的木走廊，第一扇拉门就弹开了。里面伸出一把两米长的银色大剑。
 @show xinghe panic
 星禾(panic)：别动！胶还没干！你，对，就是你，帮我扶住剑尖！ ‖ 動かないで！まだ接着剤乾いてないの！そこのあなた、そうあなた！剣の先っぽ持って！ ‖ 慌てて、元気いっぱいに
@@ -48,6 +49,7 @@
 @hide all
 @node 值日表|一张暖桌，一锅火锅，还有一张当场排出来的值日表。
 @bg kotatsu
+@bgm home
 @cg hotpot 0
 那天晚上，四个人围着一张暖桌吃火锅。障子外面下着雪，玻璃上全是雾气。
 星禾：新房客，先问你一件要紧事。你会做饭吗？ ‖ 新入りさん、大事なこと聞くね。料理、できる？ ‖ 身を乗り出して、真剣なふりで
@@ -95,7 +97,7 @@
 @node 替老板看店|一个晚上，三位客人，还有页边的一行新批注。
 @title 十二月十一日|替老板看店
 @bg bookshop
-@bgm snow
+@bgm shop
 秦老板的腰不舒服，托我看一晚上店。外面下雪，来的客人不多，而且全都住在楼上。
 @se door
 @show xinghe smile
@@ -129,7 +131,7 @@
 @node 暖气坏了的晚上|修理工还没来。四个人挤在一张暖桌边，说起了明年。
 @title 十二月十四日|暖气坏了的晚上
 @bg kotatsu
-@bgm warm
+@bgm home
 整栋楼的暖气都停了，修理工说最快也要十点。整个下宿，只剩一张暖桌是热的。
 @show xinghe pout 300
 @show sumian normal 640
@@ -169,7 +171,7 @@
 # xu_1
 @node 第四十七页|在旧书页边和我互相批注了半年的 C，原来就住在走廊那头。
 @bg bookshop
-@bgm snow
+@bgm shop
 @title 十二月十六日|第四十七页
 盘点到第三排书架的时候，已经过了十一点。知遥念书名，我一本一本抄进盘点本，再打个勾。
 念到那本棕色封面的旧诗选，她停了下来。
@@ -238,6 +240,7 @@
 我们一人买了一罐玉米浓汤，慢慢走了回去。
 @fade
 @bg bookshop
+@bgm shop
 第二天，我一开店就去翻那本诗选。
 @se page
 新的一行，只有一个逗号。
@@ -247,7 +250,7 @@
 @title 十二月二十日|电车上让开的座位
 @wear xu knit
 @bg bookshop
-@bgm warm
+@bgm shop
 下一句，当天夜里就来了。
 「下一句还没想好。先说你的事吧。你那本书，最后一页写什么，定了吗。C」
 我写，「没有。能不能请你来写」。
@@ -256,6 +259,7 @@
 那家印刷所在城南，年底就要关门。老师傅说，二十四号以前定下来，他还来得及替我印。
 所以星期天下午，我请她一起去一趟。
 @bg tram
+@bgm tram
 @se bell
 @cg tram 0
 她昨晚改卷子改到很晚。电车过了两站，她的头慢慢靠到了我的肩膀上。
@@ -277,6 +281,7 @@
 到了印刷所，她挽起袖子，跟老师傅学怎么挑铅字。学得很认真，一句闲话也没有说。
 @se press
 @cg off
+@bgm sad
 @show xu serious
 知遥(serious)：刚才，为什么换座位？ ‖ さっき、どうして席を移ったの？ ‖ 手を止めずに、静かに
 我：那是你的同事。我怕她误会，给你添麻烦。
@@ -297,6 +302,7 @@
 @fade
 @title 十二月二十一日|沾了墨的手
 @bg bookshop
+@bgm shop
 @se page
 第二天天还没亮，我就下楼去翻诗选，没有新的字。我在页边写了很长一段，又擦掉了。这种话，不该写在这里。
 @bg workshop
@@ -324,7 +330,7 @@
 @cg off
 最后一页定下来了，五行，用小号的字。她说内容先保密，二十四号之前写好。
 @bg tram
-@bgm warm
+@bgm tram
 @se bell
 回去的电车上，又有人喊「久世老师」。还是那位围格子围巾的同事。
 我坐着没有动。
@@ -353,7 +359,7 @@
 @node 最后一页|平安夜，她把印好的最后一页带了回来。这一次，没有写 C。
 @title 十二月二十四日|最后一页
 @bg bookshop
-@bgm snow
+@bgm warm
 平安夜，星禾和木绵都去了雪灯祭的广场。秦老板说腰好得差不多了，也要去凑热闹，把钥匙扔给了我。
 @se door
 知遥是快打烊的时候来的，头发上有雪，怀里抱着一个纸包。
@@ -377,6 +383,7 @@
 @cam off 3
 @cg off
 @bg street
+@bgm snow
 @se step
 锁好店门，外面又下起了雪。我撑开伞，她站在伞底下，没有往楼梯那边走。
 @cg snow 0
@@ -472,6 +479,7 @@
 @cam face 1.4 7
 知遥：……放假了还在改作文，我真可怜。 ‖ ……休みなのに添削してるなんて、私かわいそう。 ‖ とぼけて、でも耳が赤い
 @cg off
+@bgm joy
 门外「咚」的一声。拉门滑开一条缝，星禾和木绵叠在一起，倒了进来。
 @show xinghe laugh 300
 @show xu panic 640
@@ -487,7 +495,7 @@
 @node 写在手心的愿望|元旦的神社前，她用指尖在我手心里写字，写完没有把手收回去。
 @title 一月一日|初诣
 @bg shrine
-@bgm dawn
+@bgm festa
 元旦清早，四个人挤同一班电车去神社。星禾抽到大吉，木绵抽到末吉，正在问能不能重抽。
 @cg shrine 0
 知遥：你许了什么愿？ ‖ ねえ、なにお願いしたの？ ‖ 白い息を吐きながら、やさしく
@@ -505,7 +513,7 @@
 # xinghe_1
 @node 时薪九百五|她花钱雇我扶剑、剪线头。工钱当天结清，一块钱也不欠。
 @bg atelier
-@bgm press
+@bgm atelier
 @title 十二月十六日|时薪九百五
 星禾的房间里挂满了布料、星星灯和没写完的图纸。地上唯一能落脚的地方，是她给我留的一块坐垫。
 @show xinghe proud
@@ -534,7 +542,7 @@
 @node 城北的手艺店|去补一卷银线。她一路都在看别人的领子和袖口。
 @title 十二月十八日|城北的手艺店
 @bg tram_day
-@bgm warm
+@bgm tram
 @se bell
 绣星星的银线用完了，要去城北补货。她说这也算工作时间，车票她出。
 @bg street
@@ -560,7 +568,7 @@
 @node 缺了一个搭档|搭档退出了，尺寸要重新量。量到一半，她报错了数。
 @title 十二月二十日|缺了一个搭档
 @bg atelier
-@bgm press
+@bgm atelier
 @show xinghe dizzy
 星禾(dizzy)：完了。搭档说平安夜要陪男朋友，不来了…… ‖ 終わった。相棒役の子が、イブは彼氏と過ごすからって…… ‖ 床に座りこんで
 她坐在一堆布料中间。骑士搭档的外套已经做好了，挂在旁边，没有人穿。
@@ -589,7 +597,7 @@
 @node 斗篷裂了|舞台赛前两天，扶手勾破了骑士的斗篷。她把当天的工钱塞给了我。
 @title 十二月二十二日|斗篷裂了
 @bg atelier
-@bgm snow
+@bgm sad
 @wear xinghe casual
 两套衣服都做完了，要先搬到会场去。大剑下楼的时候，楼梯扶手勾住了骑士的斗篷，「刺啦」一声，从肩膀裂到了下摆。
 @show xinghe dot
@@ -612,6 +620,7 @@
 @wear xinghe casual
 @wear xu knit
 @show xinghe surprise
+@bgm warm
 星禾(surprise)：……银河。 ‖ 天の川……。 ‖ はっとして、つぶやく
 她把斗篷摊开，顺着裂口，用手指慢慢比了一遍。从肩头，一直比到脚边。
 星禾(serious)：……要是用银线，把两边拉在一起。星星从大到小…… ‖ ……銀の糸で、両側を寄せて。星を、大きいのから小さいのへ…… ‖ ぶつぶつと、目に光が戻って
@@ -640,7 +649,7 @@
 @node 雪灯祭|离上台还有五分钟，她在我的眼角画了一颗星星。
 @title 十二月二十四日|雪灯祭
 @bg stage
-@bgm press
+@bgm festa
 @wear xinghe default
 离上台还有五分钟，后台挤满了人。星禾忽然拽住我的领子，让我坐在道具箱上。
 @cg paint 0
@@ -753,6 +762,7 @@
 @show xinghe tease
 星禾(tease)：早。那是斗篷，不是被子哦。……不过，挺适合你的。 ‖ おはよ。それマントだよ、布団じゃないよ。……でも、似合ってる。 ‖ 寝ぐせのまま、にこにこと
 @se door
+@bgm joy
 门外，有人很有礼貌地咳了一声。
 @wear xu knit
 @show xinghe panic 300
@@ -768,7 +778,7 @@
 @node 改了三次的振袖|元旦的神社前，合同上的「十年」后面，被人添了「以上」两个字。
 @title 一月一日|初诣
 @bg shrine
-@bgm dawn
+@bgm festa
 @wear xinghe default
 元旦清早，四个人挤同一班电车去神社。木绵在核对参拜的步骤，知遥在看别人的绘马有没有错字。
 @cg shrine 1
@@ -789,7 +799,7 @@
 # sumian_1
 @node 白昼打烊之后|擦杯子被纠正了三次。我问她喜欢甜的还是苦的，她答不上来。
 @bg cafe
-@bgm warm
+@bgm cafe
 @title 十二月十六日|白昼打烊之后
 「白昼」的灯只剩吧台一盏。木绵擦杯子的时候，每一只都要对着光看一遍。
 @show sumian serious
@@ -825,7 +835,7 @@
 @node 试吃记录|她每天留一小块给我，请我写感想。第三天，她自己也写了一行。
 @title 十二月十八日|试吃记录
 @bg cafe
-@bgm warm
+@bgm cafe
 从那天起，打烊以后，吧台上总会放着一小碟点心，旁边是一本记录本。
 第一天，我写了「好吃」。
 @show sumian serious
@@ -861,7 +871,7 @@
 @title 十二月二十日|空白三十分钟
 @wear sumian coat
 @bg tram_day
-@bgm dawn
+@bgm tram
 @se bell
 星期天一早，我陪她去神社旁边的早市进货。她递给我一张行程表。几点的电车，先买什么，后买什么，写得清清楚楚。
 最下面用尺子画了一格，写着「空白（三十分钟）」。
@@ -871,6 +881,7 @@
 木绵(dizzy)：什么都不做……要怎么做？ ‖ 何もしないって……どうやって、するんですか。 ‖ 本気で困って
 @hide all
 @bg shrine
+@bgm dawn
 柚子、鸡蛋、黄油，全都买齐了，比行程表快了十分钟。我们在车站的长椅上坐下来，一人一罐热红茶。
 @show sumian normal
 木绵(normal)：……现在，开始了吗？ ‖ ……今、もう始まってますか。 ‖ 背筋を伸ばしたまま
@@ -889,11 +900,12 @@
 @wear sumian default
 @wear xinghe casual
 @bg cafe_snow
-@bgm dawn
+@bgm cafe
 第二天下午，星禾趴在吧台上吃布丁，随口问了一句。
 @show sumian normal 390
 @show xinghe normal 890
 星禾(normal)：对了木绵姐，东京那家酒店的信，你回了没？前几天寄来的那封。 ‖ そういえばゆうさん、東京のホテルの手紙、返事した？こないだ届いたやつ。 ‖ 何の気なしに、スプーンをくわえたまま
+@bgm sad
 木绵擦杯子的手停住了。星禾看看我，又看看她，端着布丁悄悄退了出去。
 @hide xinghe
 @show sumian sad 640
@@ -917,6 +929,7 @@
 木绵(sad)：我想做的店……有二十个座位左右，不用很大。窗外能看见雪。 ‖ 私がやりたいお店は……席が二十くらいで、大きくなくていいんです。窓から、雪が見えて。 ‖ しゃくりあげながら、少しずつ
 木绵(tender)：客人把杯柄放歪了，也没有关系。坐多久都可以。……有人会在本子上，写奇怪的感想。 ‖ カップが曲がってても、かまいません。何時間いてもいい。……ノートに、変な感想を書く人がいて。 ‖ 泣き笑いで、やさしく
 @near off
+@bgm warm
 @snow on
 我数了数这间屋子的椅子。二十张。窗外，正在下雪。
 我：木绵。你抬头看看。
@@ -931,7 +944,7 @@
 @wear xinghe default
 @wear xu default
 @bg cafe
-@bgm warm
+@bgm cafe
 平安夜，「白昼」座无虚席。星禾从雪灯祭回来，骑士装都没换就来端盘子，知遥在门口替客人写号码牌。
 @show xinghe proud 390
 @show xu tease 890
@@ -939,6 +952,7 @@
 知遥(tease)：木绵今天切蛋糕的时候在哼歌呢。发生什么好事了？ ‖ ゆうちゃん、今日ケーキ切りながら鼻歌うたってたよ。何かいいことあった？ ‖ とぼけて、楽しそうに
 木绵：……有的。等一下再说。 ‖ ……ありました。あとで、お話しします。 ‖ 厨房から、小さく、でもはっきりと
 @hide all
+@bgm warm
 打烊以后，她们两个很有默契地说累了，先上了楼。
 木绵给我做了一杯拿铁，然后把一本新的守则放到我面前。封面上写着「喫茶白昼，店主黑濑木绵」。
 @cg rules 0
@@ -985,6 +999,7 @@
 @near sumian
 木绵(tender)：……今天，可以歪。 ‖ 今日は……曲がっててもいいです。 ‖ やわらかく、少し照れて
 @near off
+@bgm joy
 @show xinghe laugh 300
 @show sumian tender 640
 @show xu tease 980
@@ -1031,7 +1046,7 @@
 @node 去掉「先生」|元旦的神社前，她第一次只叫了我的名字。
 @title 一月一日|初诣
 @bg shrine
-@bgm dawn
+@bgm festa
 元旦清早，四个人挤同一班电车去神社。星禾抽到大吉，举着签满场跑。知遥在看别人的绘马有没有错字。
 @cg shrine 2
 木绵：参拜的步骤是，二礼、二拍手、一礼。 ‖ お参りの作法は、にれい、にはくしゅ、いちれいです。 ‖ きりっとして
@@ -1053,7 +1068,7 @@
 @hide all
 @fade
 @title 十二月二十四日|平安夜
-@bgm snow
+@bgm sad
 @bg kotatsu
 平安夜，四个人又围在了那张暖桌边。火锅很热，谁都没有提前几天的事。
 @cg hotpot 0
@@ -1069,7 +1084,7 @@
 `;
 
   window.GAME = {
-    key: 'night-bookstore:', story, titleBgm: 'snow',
+    key: 'night-bookstore:', story, titleBgm: 'shop',
     chars: ['xu', 'xinghe', 'sumian'], voices: ['秦老板'], voiceBase: 'assets/voice/', colors: { xu: '#dcbfe6', xinghe: '#ffd07a', sumian: '#a9cdea' },
     wears: { xu: ['knit'], xinghe: ['casual'], sumian: ['coat'] }, // 各角色可以换的服装，剧本里用 @wear 换
     actors: { xu: ['bookshop', 'room', 'workshop', 'street', 'shrine'], xinghe: ['atelier', 'stage', 'shrine'], sumian: ['cafe', 'cafe_day', 'cafe_snow', 'shrine'] }, // 人物鉴赏里可以换的背景
