@@ -647,14 +647,14 @@
   // 画里各张脸的范围 [x, y, 半宽, 半高]，按 1280 宽
   /** 差分的图还没载入时，先用取景相同的那一张，也就是 js/cg-art.js 里写的 like 或 kin */
   const shown = (id, vi) => { const all = pack('cg') || {}, key = `${id}-${vi}`, R = (window.CG_ART || {})[key], kin = R && (R.like || R.kin); return !all[key] && kin && all[kin] ? +kin.split('-')[1] : vi; };
-  const faces = key => { const R = (window.CG_ART || {})[key]; return R ? (R.cast || [R]).map(r => [r.face.cx, r.face.cy, r.face.rx, r.face.ry].map(v => v * W / 1672)) : []; };
+  const faces = key => { const R = (window.CG_ART || {})[key]; return R && !R.still ? (R.cast || [R]).map(r => [r.face.cx, r.face.cy, r.face.rx, r.face.ry].map(v => v * W / 1672)) : []; };
   // 专门画的 CG：整张插画用动作系统动起来，坐标写在 js/cg-art.js
   function painted(c, id, vi, v, t, L, eye) {
     const key = `${id}-${vi}`, im = picture('cg', key), R = (window.CG_ART || {})[key], fx = window.CG_FX || {}, F = fx[key] || fx[id] || { motes: 1 }; if (!im) return false;
     const k = Math.max(W / im.naturalWidth, H / im.naturalHeight) * (F.shake ? 1.03 : 1.015), w = im.naturalWidth * k, h = im.naturalHeight * k, place = { x: (W - w) / 2, y: (H - h) / 2 + (F.shake ? bump(t) : 0), u: w / 1672 }, z = L ? L[2] : 1, X = L ? W / 2 + (place.x - L[0]) * z : place.x, Y = L ? H / 2 + (place.y - L[1]) * z : place.y, shut = picture('cg', key + '-closed') || im;
     // 推近时人物比背景长得快，镜头轻晃时也移得多，有前后层次；eye 是视线中心。构图相同的差分写 like，共用同一套动作，只换表情
     const push = ease((z - 1) / 0.9), far = 0.7 + 1.1 * push, dolly = { x: ((eye ? eye[0] : W / 2) - place.x) / place.u, y: ((eye ? eye[1] : H / 2) - place.y) / place.u, k: 0.075 * push, sx: Math.sin(t * 0.47) * far, sy: Math.sin(t * 0.36 + 1) * far * 0.5 };
-    const out = R && window.Rig && Rig.render('cg/' + (R.like || key), { swing: [], scene: true, size: 1672, ...R }, { face: im, shut }, { talk: v.talk, wind: v.wind, speaker: v.speaker, shut: v.shut, dolly }, t, { x: X, y: Y, u: place.u * z });
+    const out = R && !R.still && window.Rig && Rig.render('cg/' + (R.like || key), { swing: [], scene: true, size: 1672, ...R }, { face: im, shut }, { talk: v.talk, wind: v.wind, speaker: v.speaker, shut: v.shut, dolly }, t, { x: X, y: Y, u: place.u * z });
     c.imageSmoothingQuality = 'high'; if (out) c.drawImage(out, 0, 0, W, H); else c.drawImage(im, X, Y, w * z, h * z);
     c.save(); if (L) { c.translate(W / 2, H / 2); c.scale(z, z); c.translate(-L[0], -L[1]); } effects(c, F, t, { im, x: place.x, y: place.y, w, h }, faces(key)); c.restore();
     return true;
@@ -666,14 +666,14 @@
   function baseLens(id, camT) { const g = CG[id].camera; if (camT === null || !g) return [W / 2, H / 2, 1, W / 2, H / 2]; const [a, b, d] = g, k = ease(camT / d), m = i => a[i] + (b[i] - a[i]) * k; return [...within([W / 2, H / 2 + (m(1) - H / 2) * 0.3, 1 + (m(2) - 1) * 0.3]), W / 2, H / 2]; }
   /** 推近时对准哪里：at 是 face、eyes、mouth 或 hands，多人画面写成 face:xinghe；坐标来自 js/cg-art.js 的动作参数 */
   function focus(id, vi, at, z) {
-    vi = shown(id, vi); const [part, who] = at.split(':'), R = (window.CG_ART || {})[`${id}-${vi}`]; if (!R || !picture('cg', `${id}-${vi}`)) return null;
+    vi = shown(id, vi); const [part, who] = at.split(':'), R = (window.CG_ART || {})[`${id}-${vi}`]; if (!R || R.still || !picture('cg', `${id}-${vi}`)) return null;
     const r = R.cast ? R.cast.find(a => a.who === who) || R.cast[0] : R, u = W / 1672 * 1.015, f = r.face, e = r.eyes, p = part === 'mouth' && r.mouth ? r.mouth : part === 'hands' && r.hands ? r.hands : part === 'eyes' && e ? [(e[0][0] + e[1][0]) / 2, (e[0][1] + e[1][1]) / 2] : [f.cx, f.cy + f.ry * 0.12];
     const cy = v => H / 2 + (v - 470.5) * u, x = W / 2 + (p[0] - 836) * u, y = cy(p[1]);
     // 对话框挡着下面三成：推得很近时把画面往上抬，嘴留在对话框上方
     const low = r.mouth && part !== 'hands' ? cy(r.mouth[1]) - H * 0.13 / z : y; return [...within([x, Math.max(y, low), z]), x, y];
   }
   /** 两个差分是不是同一构图，只有表情不同 */
-  const twin = (id, a, b) => { const A = window.CG_ART || {}, x = `${id}-${a}`, y = `${id}-${b}`; return !!(A[x] && A[y] && picture('cg', x) && picture('cg', y) && (A[x].like || x) === (A[y].like || y)); };
+  const twin = (id, a, b) => { const A = window.CG_ART || {}, x = `${id}-${a}`, y = `${id}-${b}`; return !!(A[x] && A[y] && !A[x].still && !A[y].still && picture('cg', x) && picture('cg', y) && (A[x].like || x) === (A[y].like || y)); };
   // 近景里漂浮的柔光圆点，只在左右两侧，不挡脸
   const disc = () => still('disc', c => { const g = c.createRadialGradient(100, 100, 0, 100, 100, 100); g.addColorStop(0, 'rgba(255,206,160,.55)'); g.addColorStop(0.8, 'rgba(255,196,160,.75)'); g.addColorStop(0.92, 'rgba(255,214,180,.9)'); g.addColorStop(1, 'rgba(255,200,170,0)'); c.fillStyle = g; c.fillRect(0, 0, 200, 200); });
   function bokeh(c, k, t) {
